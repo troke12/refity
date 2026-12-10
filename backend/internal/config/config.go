@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +20,8 @@ type Config struct {
 	FTPPassword    string
 	HetznerToken   string
 	HetznerBoxID   int
-	JWTSecret      string   // Required in production; from JWT_SECRET
+	JWTSecret      string   // From JWT_SECRET; when unset, main generates one and keeps it in the data dir
+	TrustedProxies string   // TRUSTED_PROXIES: CIDRs whose X-Forwarded-For entries are believed (see netutil)
 	CORSOrigins    []string // Allowed origins for CORS; from CORS_ORIGINS (comma-sep)
 	FTPKnownHosts  string   // Optional path to known_hosts for SSH host key verification
 	SFTPSyncUpload bool     // If true, upload to SFTP before responding (file on FTP when push completes). If false, upload in background (async).
@@ -130,19 +132,47 @@ func envInt(name string, def int) int {
 	return n
 }
 
+// JWTSecretFile is the data-dir file holding the generated JWT secret when JWT_SECRET is not set.
+const JWTSecretFile = "jwt-secret"
+
+// LoadOrCreateSecret returns the secret stored in dataDir/jwt-secret, creating it (32 random bytes,
+// mode 0600) on first use. A persisted secret keeps sessions and upload state tokens valid across
+// restarts, unlike the per-process random secret used before, and is never logged.
+func LoadOrCreateSecret(dataDir string) (string, error) {
+	path := filepath.Join(dataDir, JWTSecretFile)
+	if b, err := os.ReadFile(path); err == nil {
+		if secret := strings.TrimSpace(string(b)); len(secret) >= 32 {
+			return secret, nil
+		}
+		return "", fmt.Errorf("%s exists but holds fewer than 32 characters; delete it to regenerate", path)
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	secret := hex.EncodeToString(b)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.WriteString(secret + "\n"); err != nil {
+		f.Close()
+		return "", err
+	}
+	return secret, f.Close()
+}
+
 func LoadConfig() *Config {
 	boxID := 0
 	if boxIDStr := os.Getenv("HETZNER_BOX_ID"); boxIDStr != "" {
 		fmt.Sscanf(boxIDStr, "%d", &boxID)
 	}
+	// An empty JWT_SECRET is resolved by main (LoadOrCreateSecret), once the data directory is known.
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		b := make([]byte, 32)
-		if _, err := rand.Read(b); err != nil {
-			panic("failed to generate random JWT secret: " + err.Error())
-		}
-		jwtSecret = hex.EncodeToString(b)
-		log.Println("WARNING: JWT_SECRET not set. Generated random secret for this session. Tokens will be invalidated on restart. Set JWT_SECRET in production.")
+	if jwtSecret != "" && len(jwtSecret) < 32 {
+		log.Printf("WARNING: JWT_SECRET is only %d characters; use at least 32 random characters", len(jwtSecret))
 	}
 	corsOrigins := []string{"http://localhost:8080", "http://127.0.0.1:8080"}
 	if s := os.Getenv("CORS_ORIGINS"); s != "" {
@@ -164,6 +194,7 @@ func LoadConfig() *Config {
 		HetznerToken:   os.Getenv("HCLOUD_TOKEN"),
 		HetznerBoxID:   boxID,
 		JWTSecret:      jwtSecret,
+		TrustedProxies: os.Getenv("TRUSTED_PROXIES"),
 		CORSOrigins:    corsOrigins,
 		FTPKnownHosts:  os.Getenv("FTP_KNOWN_HOSTS"),
 		SFTPSyncUpload: syncUpload,

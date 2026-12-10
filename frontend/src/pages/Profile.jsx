@@ -3,6 +3,10 @@ import { authAPI } from '../services/api';
 import Navbar from '../components/Navbar';
 import './Profile.css';
 
+// Must match backend/internal/auth/password.go.
+const MIN_PASSWORD_LENGTH = 12;
+const MAX_PASSWORD_BYTES = 72;
+
 function Profile() {
   const [user, setUser] = useState(null);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -20,8 +24,12 @@ function Profile() {
     e.preventDefault();
     setMessage({ type: '', text: '' });
 
-    if (newPassword.length < 6) {
-      setMessage({ type: 'error', text: 'New password must be at least 6 characters' });
+    if ([...newPassword].length < MIN_PASSWORD_LENGTH) {
+      setMessage({ type: 'error', text: `New password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+      return;
+    }
+    if (new TextEncoder().encode(newPassword).length > MAX_PASSWORD_BYTES) {
+      setMessage({ type: 'error', text: `New password must be at most ${MAX_PASSWORD_BYTES} bytes` });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -32,7 +40,7 @@ function Profile() {
     setIsLoading(true);
     try {
       await authAPI.changePassword(currentPassword, newPassword);
-      setMessage({ type: 'success', text: 'Password updated successfully.' });
+      setMessage({ type: 'success', text: 'Password updated. Other sessions have been signed out.' });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -109,9 +117,9 @@ function Profile() {
                   className="form-control"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
                   required
-                  minLength={6}
+                  minLength={MIN_PASSWORD_LENGTH}
                   disabled={isLoading}
                 />
               </div>
@@ -127,7 +135,7 @@ function Profile() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm new password"
                   required
-                  minLength={6}
+                  minLength={MIN_PASSWORD_LENGTH}
                   disabled={isLoading}
                 />
               </div>

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -119,12 +120,33 @@ func autoEnsureGroupForPush(repoName string) {
 	}
 }
 
+// maxManifestBytes caps a manifest PUT body.
+const maxManifestBytes = 4 << 20
+
+// validTag is the distribution spec's tag grammar. It cannot start with '.', so "." and ".." never match,
+// and it has no '/', so a tag can never leave the repository's manifests directory.
+var validTag = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$`)
+
+// validGroupName is one repository-name segment: what the part before the '/' of group/repo may be.
+var validGroupName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// validateManifestRef accepts a tag or a sha256 digest. (It used to reject any '.', which refused
+// ordinary tags such as "v1.2.5".)
 func validateManifestRef(ref string) bool {
-	if ref == "" || len(ref) > 128 || strings.ContainsAny(ref, "../\\") || strings.Contains(ref, "\x00") {
-		return false
-	}
-	return true
+	return validTag.MatchString(ref) || validDigest.MatchString(ref)
 }
+
+// ValidateRepoName reports whether name is a safe repository name ("repo" or "group/repo"). Every
+// caller that turns a name from a request into a storage path must check it first.
+func ValidateRepoName(name string) bool { return validateRepoName(name) }
+
+// ValidateGroupName reports whether name is a safe group name (a single repository-name segment).
+func ValidateGroupName(name string) bool {
+	return name != "" && len(name) <= 128 && !strings.Contains(name, "..") && validGroupName.MatchString(name)
+}
+
+// ValidateTag reports whether tag is a valid image tag.
+func ValidateTag(tag string) bool { return validTag.MatchString(tag) }
 
 func validateBlobDigest(digest string) bool {
 	return validDigest.MatchString(digest)
@@ -560,8 +582,15 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 			}
 		}
 
-		manifest, err := io.ReadAll(r.Body)
+		// A manifest is held in memory whole, so its size is capped (distribution uses the same 4 MiB):
+		// without the cap one authenticated request could make the process allocate without bound.
+		manifest, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxManifestBytes))
 		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				registryError(w, "SIZE_INVALID", fmt.Sprintf("manifest exceeds %d bytes", maxManifestBytes), http.StatusRequestEntityTooLarge)
+				return
+			}
 			w.WriteHeader(http.StatusInternalServerError)
 			w.Write([]byte("Failed to read manifest"))
 			return

@@ -37,7 +37,7 @@ npm run build      # production build to dist/
 ### Two-router backend
 The Go backend (`cmd/server/main.go`) runs a single HTTP server on port 5000 with two separate routers multiplexed by path prefix:
 
-- **Registry router** (`internal/registry/`) — implements Docker Registry HTTP API v2 at `/v2/*`. No authentication (designed to be protected by a reverse proxy). Handles blob uploads (chunked/monolithic with resumable session tokens), manifest PUT/GET/DELETE, and tag listing.
+- **Registry router** (`internal/registry/`) — implements Docker Registry HTTP API v2 at `/v2/*`. HTTP basic auth against the users table; any account may pull, only `admin` may push or delete (`basicAuth` in `router.go`; a GET on an upload URL counts as a write because `?digest=` commits it). Handles blob uploads (chunked/monolithic with resumable session tokens), manifest PUT/GET/DELETE, and tag listing.
 - **API router** (`internal/api/`) — REST API at `/api/*` for the web UI. JWT-protected. Provides dashboard stats, repository/group CRUD, auth endpoints, and optional Hetzner FTP usage stats.
 
 ### Storage layer
@@ -80,7 +80,11 @@ Repository delete (`DELETE /api/repositories/{repo}`) deletes the DB rows first;
 Superseded tag versions: re-pushing a tag while the previous version is still uploading cancels the older job (`supersedeLocked` cancels an in-flight attempt) so it is never committed after the newer one. The spool's queue order is `Job.Seq`, not `CreatedAt`, so a clock that steps backwards cannot reorder recovered jobs; `Seq` only matters on recovery from disk, which the spool package covers directly.
 
 ### Database
-SQLite via `mattn/go-sqlite3`. Schema auto-created on startup in `internal/database/database.go`. Tables: users, images, repositories, layers, manifests, groups. Default admin user `admin:admin` is seeded on first run.
+SQLite via `mattn/go-sqlite3`. Schema auto-created on startup in `internal/database/database.go`. Tables: users, images, repositories, layers, manifests, groups. On first run user `admin` is seeded with a random password written to `<data>/initial-admin-password` (0600, never logged). `users.token_version` is bumped on password change and logout; `auth.JWTMiddleware` re-reads the user on every request (`auth.SetUserLookup`, wired in `main.go`) and rejects tokens with an old version, taking role and name from the database.
+
+### Security invariants
+- Every name from a request that becomes a storage path goes through `registry.ValidateRepoName` / `ValidateGroupName` / `ValidateTag`. `r.URL.Path` is already percent-decoded: never decode it again (`url.QueryUnescape` on it turned `%252e%252e` into `..`). The SFTP driver's `registrySubdir` refuses anything outside `registry/` as a last line of defence.
+- Client addresses come from `netutil.ClientIP` (rightmost untrusted `X-Forwarded-For` hop, `TRUSTED_PROXIES`), never from the leftmost header entry.
 
 ### Frontend
 React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/services/api.js` (Axios with JWT interceptor). Styling via Bootstrap 5 CDN. In production, Nginx serves the SPA and proxies `/api/*` and `/v2/*` to the backend (template in `nginx.conf.template`, substituted by `docker-entrypoint.sh`).
@@ -95,7 +99,8 @@ React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/serv
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | FTP_HOST, FTP_PORT, FTP_USERNAME, FTP_PASSWORD | Yes | — | SFTP server credentials |
-| JWT_SECRET | Production | dev fallback | 32+ char random string |
+| JWT_SECRET | Recommended | generated once into `<data>/jwt-secret` | 32+ char random string |
+| TRUSTED_PROXIES | No | — (loopback + private ranges always trusted) | Extra proxy CIDRs whose `X-Forwarded-For` entries are believed; added to the defaults; invalid value is fatal |
 | CORS_ORIGINS | No | localhost:8080 | Comma-separated allowed origins |
 | PORT | No | 5000 | Backend listen port |
 | SFTP_SYNC_UPLOAD | No | false | Wait for SFTP before responding (otherwise spool + background upload) |

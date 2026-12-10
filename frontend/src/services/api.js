@@ -47,8 +47,12 @@ export const authAPI = {
     return response.data;
   },
   logout: async () => {
-    await api.post('/api/auth/logout');
-    localStorage.removeItem('token');
+    // The server revokes the token; the local copy is dropped even if that call fails.
+    try {
+      await api.post('/api/auth/logout');
+    } finally {
+      localStorage.removeItem('token');
+    }
   },
   me: async () => {
     const response = await api.get('/api/auth/me');
@@ -59,6 +63,10 @@ export const authAPI = {
       current_password: currentPassword,
       new_password: newPassword,
     });
+    // Changing the password revokes every existing token; the response carries a fresh one.
+    if (response.data.token) {
+      localStorage.setItem('token', response.data.token);
+    }
     return response.data;
   },
 };

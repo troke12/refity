@@ -4,8 +4,10 @@
 
 Before deploying to production:
 
-1. **Set `JWT_SECRET`**  
-   Use a long random value (e.g. 32+ chars). If unset, a default dev secret is used and tokens can be forged.
+1. **Set `JWT_SECRET`** (recommended)  
+   Use a long random value (32+ chars). If unset, a random secret is generated once and kept in
+   `<data>/jwt-secret` (mode 0600), so it survives restarts; anyone who can read the data volume can
+   then forge tokens, so protect that volume or set the variable from a secrets manager.
 
 2. **Set `CORS_ORIGINS`**  
    Comma-separated list of allowed frontend origins (e.g. `https://registry.example.com`). Prevents unauthorized sites from calling your API with user credentials.
@@ -17,18 +19,49 @@ Before deploying to production:
    export FTP_KNOWN_HOSTS=/etc/refity/known_hosts
    ```
 
-4. **Change default admin password**  
-   Default user `admin` / `admin` is created on first run. Change it immediately after first login.
+4. **Change the initial admin password**  
+   On first run user `admin` gets a random password, written to `<data>/initial-admin-password`
+   (mode 0600, never logged). Log in, change it (12+ characters), and delete the file.
 
-5. **Protect the Docker Registry API (`/v2/`)**  
-   The registry endpoints (`/v2/*`) do **not** require authentication. Anyone who can reach the backend can push/pull images. In production:
-   - Put the backend behind a reverse proxy (nginx/traefik) and restrict access (VPN, IP allowlist, or HTTP basic/auth / token auth at the proxy), or
-   - Expose the backend only on an internal network and use the web UI (which uses JWT) for management.
+5. **Keep the backend behind the bundled proxy**  
+   `/v2/*` requires HTTP basic auth with a Refity account: every account may pull, only `admin`
+   accounts may push or delete. Publish only the frontend (nginx) port; the compose file binds the
+   backend to `127.0.0.1`. Login rate limits key on the client address taken from `X-Forwarded-For`
+   only when the request comes from a trusted proxy (loopback and private ranges, plus anything in
+   `TRUSTED_PROXIES`). If a CDN such as Cloudflare sits in front, add its ranges to `TRUSTED_PROXIES`
+   and configure the proxy in front of nginx (e.g. Caddy `trusted_proxies`) to keep the CDN's
+   `X-Forwarded-For`; otherwise all clients behind one edge share one rate-limit bucket.
+
+## Upgrading from 1.2.x
+
+- The backend now runs as uid 10001. On start it takes ownership of `/app/data` (and `SPOOL_DIR` /
+  `READ_CACHE_DIR`); any other file you mount and the server reads, such as `FTP_KNOWN_HOSTS`, must be
+  readable by that uid (e.g. mode 0644).
+- Only `admin` accounts can push. Make sure CI pushes with an admin account.
+- Logging out ends every session of that account, not just the current browser.
+- Repositories must be `group/name`. Repositories created earlier with other shapes (one word, or
+  deeper than two segments) can still be pulled; deep ones can no longer be deleted through the UI,
+  one-word ones are deleted without touching a group of the same name.
+- The repository/group API no longer decodes names twice; clients must percent-encode once (the UI
+  already does).
 
 6. **Secrets**  
    Do not commit `.env`. Use a secrets manager or env injection in your deployment. Do not log passwords or tokens.
 
 ## Addressed vulnerabilities
+
+- **Storage wipe via repository delete**: `DELETE /api/repositories/{name}` decoded the name twice, so
+  `%252e%252e` became `..` and the recursive remote delete removed the whole storage root. Names are now
+  validated everywhere they become paths, only repositories known to the database can be deleted, and
+  the SFTP driver refuses any folder operation outside `registry/`.
+- **Registry authorization**: `/v2/` checked the password but not the role; pushes now require `admin`.
+- **Rate-limit bypass**: the client address was the leftmost (client-written) `X-Forwarded-For` entry.
+- **Sessions**: tokens are re-checked against the database on every request, so logout, password
+  change, deleted users and role changes take effect immediately; minimum password length is 12.
+- **Resource limits**: manifest uploads are capped at 4 MiB; failed-login tracking forgets old entries.
+- **Hardening**: unknown usernames cost one bcrypt like wrong passwords (no timing oracle), backend runs as uid
+  10001, CSP/HSTS headers, SRI on CDN stylesheets, initial admin password no longer logged,
+  dependencies updated (golang-jwt CVE-2025-30204, Go 1.26, react-router 7, vite 8).
 
 - **JWT secret**: Now configurable via `JWT_SECRET`; no hardcoded production secret.
 - **CORS**: Configurable via `CORS_ORIGINS` for production origins.

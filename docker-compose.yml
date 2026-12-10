@@ -7,8 +7,11 @@ services:
       dockerfile: Dockerfile
     env_file:
       - .env
+    # Loopback only: clients reach the registry and API through the frontend's nginx (:8080), which is
+    # also what makes the client address in X-Forwarded-For trustworthy. Publishing 5000 on every
+    # interface would let anyone bypass that proxy.
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       # Named volume so data persists regardless of where you run `docker compose` from.
       # If you previously used ./data and want to keep it, use: - ./data:/app/data  instead.
