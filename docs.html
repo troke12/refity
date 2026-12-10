@@ -67,6 +67,7 @@
       <a href="docs.html#architecture">Architecture</a>
       <a href="docs.html#usage">Using the registry</a>
       <a href="docs.html#production">Production deployment</a>
+      <a href="docs.html#upgrading">Upgrading</a>
       <a href="docs.html#backup">Backup &amp; restore</a>
       <a href="docs.html#security">Security</a>
       <a href="docs.html#api">API reference</a>
@@ -80,8 +81,8 @@
       <h2 id="concepts">Concepts</h2>
       <ul>
         <li><strong>Group</strong> — A top-level namespace (e.g. <code>myteam</code>). You create groups in the web UI. No group is auto-created on push; if you push to a non-existent group, the push will fail. This keeps structure and access under your control.</li>
-        <li><strong>Repository</strong> — A named image repository under a group, e.g. <code>myteam/myapp</code>. Created when you first push an image to that name (or you can create an empty repo from the UI if the project supports it).</li>
-        <li><strong>Tag</strong> — A named reference to a manifest (e.g. <code>latest</code>, <code>v1.0</code>). One repository can have many tags. Deleting a tag removes the tag reference and optionally the manifest if unreferenced.</li>
+        <li><strong>Repository</strong> — A named image repository under a group, e.g. <code>myteam/myapp</code>. Created when you first push an image to that name, or as an empty repository from the UI. Names must be <code>group/name</code> using letters, digits, <code>.</code>, <code>_</code> or <code>-</code>.</li>
+        <li><strong>Tag</strong> — A named reference to a manifest (e.g. <code>latest</code>, <code>v1.2.5</code>). Tags follow the Docker grammar: up to 128 characters of letters, digits, <code>_</code>, <code>.</code> and <code>-</code>, not starting with <code>.</code> or <code>-</code>. One repository can have many tags. Deleting a tag removes the tag reference and optionally the manifest if unreferenced.</li>
         <li><strong>Digest</strong> — Content-addressable hash of a blob or manifest (e.g. <code>sha256:abc123...</code>). Layers and manifests are stored on SFTP by digest. Pull by digest is supported.</li>
         <li><strong>Manifest list</strong> — Multi-architecture image: a manifest that references several platform-specific manifests. Refity supports push and pull of manifest lists; the UI shows the total size from the sum of layer sizes of the referenced manifests.</li>
       </ul>
@@ -90,6 +91,7 @@
       <ul>
         <li><strong>Docker</strong> and <strong>Docker Compose</strong></li>
         <li>An <strong>SFTP server</strong> (e.g. Hetzner Storage Box, any VPS with SSH/SFTP, or SFTP-compatible storage)</li>
+        <li>An <strong>account</strong> in Refity for every Docker client: <code>docker push</code> and <code>docker pull</code> both require <code>docker login</code></li>
       </ul>
 
       <h2 id="quick-start">Quick start</h2>
@@ -100,17 +102,19 @@
 cd refity
 cp .env.example .env</code></pre>
       <ol start="2">
-        <li>Edit <code>.env</code> and set at least: <code>FTP_HOST</code>, <code>FTP_PORT</code>, <code>FTP_USERNAME</code>, <code>FTP_PASSWORD</code>. For production, set <code>JWT_SECRET</code>.</li>
+        <li>Edit <code>.env</code> and set at least: <code>FTP_HOST</code>, <code>FTP_PORT</code>, <code>FTP_USERNAME</code>, <code>FTP_PASSWORD</code>. Setting <code>JWT_SECRET</code> (32+ characters) is recommended; if it is empty, one is generated once and kept in <code>&lt;data&gt;/jwt-secret</code>.</li>
         <li>Start the stack:</li>
       </ol>
       <pre class="code-block"><code class="language-bash">docker-compose up -d</code></pre>
-      <p>Open <strong>http://localhost:8888</strong> for the web UI (or <code>http://localhost:8080</code> if you map frontend to 8080). Default login: <code>admin</code> / <code>admin</code> — change the password after first login.</p>
-      <p>The registry API is on port <strong>5000</strong>. Configure Docker to use it as an insecure registry, or put a reverse proxy with TLS in front.</p>
+      <p>Open <strong>http://localhost:8888</strong> for the web UI (or <code>http://localhost:8080</code> if you map frontend to 8080). Sign in as <code>admin</code> with the random password the backend writes on first start:</p>
+      <pre class="code-block"><code class="language-bash">docker compose exec refity-backend cat /app/data/initial-admin-password</code></pre>
+      <p>Change it in <strong>Profile</strong> (12+ characters), then delete that file.</p>
+      <p>The frontend nginx also proxies the registry API (<code>/v2/</code>), so Docker clients can use the same host as the web UI. In the repository's <code>docker-compose.yml</code> the backend port <strong>5000</strong> is published on <code>127.0.0.1</code> only. For anything beyond localhost, put a reverse proxy with TLS in front.</p>
 
       <h2 id="installation">Installation details</h2>
       <p>Refity runs with Docker Compose. Two services are started:</p>
       <ul>
-        <li><strong>Backend</strong> — Exposes port <code>5000</code> (configurable via <code>PORT</code>). Needs access to your SFTP server (outbound). Persists SQLite in a volume (e.g. <code>./data</code> or a named volume) so metadata survives restarts.</li>
+        <li><strong>Backend</strong> — Exposes port <code>5000</code> (configurable via <code>PORT</code>). Needs access to your SFTP server (outbound). Persists SQLite in a volume (e.g. <code>./data</code> or a named volume) so metadata survives restarts. Runs as an unprivileged user (uid <code>10001</code>); on start it takes ownership of <code>/app/data</code>, <code>SPOOL_DIR</code> and <code>READ_CACHE_DIR</code>.</li>
         <li><strong>Frontend</strong> — Built with Vite; served by nginx in the container on port <code>8080</code>. In Docker, the frontend uses same-origin <code>/api/*</code> and nginx proxies to the backend.</li>
       </ul>
       <p>You can either use the <code>docker-compose.yml</code> in the repository or create your own stack using the published images on Docker Hub.</p>
@@ -131,13 +135,14 @@ services:
 
       # Backend config
       - PORT=5000
-      - JWT_SECRET=random-32-jwt-secret
+      - JWT_SECRET=random-32-jwt-secret   # 32+ chars; generated into /app/data if empty
       - SFTP_SYNC_UPLOAD=true
 
     volumes:
       - ./refity-data:/app/data
     ports:
-      - "5000:5000"
+      # Optional: only needed for direct access; the frontend already proxies /v2
+      - "127.0.0.1:5000:5000"
 
   refity-frontend:
     image: troke12/refity-frontend:latest
@@ -152,9 +157,9 @@ services:
     ports:
       - "8888:80"
 </code></pre>
-      <p>With this starter, the web UI is at <strong>http://localhost:8888</strong> and the registry API at <strong>http://localhost:5000</strong>.</p>
-      <p>On first run, the backend creates the SQLite database and a default user <code>admin</code> / <code>admin</code>. Change the password via the web UI (Profile) before exposing the service.</p>
-      <p>Ensure the host that runs Docker can reach your SFTP server (port 22 or 23). If you use <code>FTP_KNOWN_HOSTS</code>, the file must be available inside the backend container (mount it or bake into image).</p>
+      <p>With this starter, the web UI is at <strong>http://localhost:8888</strong> and the registry API at <strong>http://localhost:8888/v2/</strong> (or <strong>http://localhost:5000</strong> from the Docker host).</p>
+      <p>On first run, the backend creates the SQLite database and a user <code>admin</code> with a random password, written to <code>./refity-data/initial-admin-password</code> (mode <code>0600</code>, never logged). Sign in, change the password in Profile, then delete the file.</p>
+      <p>Ensure the host that runs Docker can reach your SFTP server (port 22 or 23). If you use <code>FTP_KNOWN_HOSTS</code>, the file must be available inside the backend container (mount it or bake into image) and readable by uid <code>10001</code> (e.g. mode <code>0644</code>).</p>
 
       <h2 id="configuration">Configuration reference</h2>
       <p>All configuration is via environment variables. See <code>.env.example</code> in the repo.</p>
@@ -179,7 +184,8 @@ services:
 
             <tr><td><code>PORT</code></td><td>No</td><td>Backend HTTP port. Default: <code>5000</code></td></tr>
 
-            <tr><td><code>JWT_SECRET</code></td><td>Production</td><td>Secret for signing JWT tokens. Use a long random string (32+ chars).</td></tr>
+            <tr><td><code>JWT_SECRET</code></td><td>Recommended</td><td>Secret for signing JWT tokens, 32+ characters. If empty, a random secret is generated once and kept in <code>&lt;data&gt;/jwt-secret</code> (mode <code>0600</code>), so sessions survive restarts.</td></tr>
+            <tr><td><code>TRUSTED_PROXIES</code></td><td>Behind a CDN</td><td>Comma-separated CIDRs of proxies allowed to set <code>X-Forwarded-For</code>, added to the always-trusted loopback and private ranges. The client IP (used for login rate limits) is the rightmost untrusted hop. Add your CDN's ranges (e.g. Cloudflare). An invalid value stops the backend.</td></tr>
             <tr><td><code>CORS_ORIGINS</code></td><td>No</td><td>Comma-separated allowed origins for the API. Default: <code>http://localhost:8080</code>, <code>http://127.0.0.1:8080</code></td></tr>
 
             <tr><td><code>FTP_USAGE_ENABLED</code></td><td>No</td><td><code>true</code> only if using Hetzner Storage Box and want the usage card on the dashboard. Default: <code>false</code></td></tr>
@@ -211,7 +217,7 @@ services:
       <p>Refity consists of two services:</p>
       <ul>
         <li><strong>Backend (Go)</strong> — Port 5000. Serves the Docker Registry API (<code>/v2/*</code>) and a REST API for the web UI (<code>/api/*</code>). Uses a local driver for buffering during push, then uploads blobs and manifests to SFTP. Metadata (repos, tags, image sizes) is stored in SQLite.</li>
-        <li><strong>Frontend (React + Vite)</strong> — Port 8080. Web UI for login, dashboard, groups, repositories, and tag listing. Talks to the backend REST API with JWT.</li>
+        <li><strong>Frontend (React + Vite)</strong> — Port 8080 inside the container. Web UI for login, dashboard, groups, repositories, and tag listing. nginx serves the UI and proxies <code>/api</code> and <code>/v2</code> to the backend.</li>
       </ul>
       <p><strong>Push flow:</strong> Docker client pushes layers and manifest to the backend. The backend writes layers to local temp storage (or streams in sync mode), then uploads to SFTP. Manifest is stored on SFTP by digest and by tag. Metadata is written to SQLite. Dashboard cache is invalidated so the UI reflects the new image.</p>
       <p><strong>Pull flow:</strong> Docker client requests manifest and blobs. The backend reads from SFTP (and serves from local cache when available) and returns them. No SQLite involved for pull.</p>
@@ -249,15 +255,16 @@ services:
       <h3>Push an image</h3>
       <ol>
         <li>Create a group in the web UI (e.g. <code>myteam</code>). Groups are not auto-created on push.</li>
+        <li>Log in with an <strong>admin</strong> account: <code>docker login localhost:5000</code>. Only admins can push.</li>
         <li>Tag your image: <code>docker tag myimage localhost:5000/myteam/myimage:latest</code></li>
         <li>Push: <code>docker push localhost:5000/myteam/myimage:latest</code></li>
       </ol>
       <p>If your registry is behind a domain, replace <code>localhost:5000</code> with your registry host and configure Docker (insecure registry or HTTPS).</p>
       <h3>Pull an image</h3>
-      <p><code>docker pull your-registry/myteam/myimage:latest</code></p>
+      <p><code>docker login your-registry</code> with any Refity account, then <code>docker pull your-registry/myteam/myimage:latest</code></p>
       <p>You can copy the exact <code>docker pull</code> command from the web UI for each tag.</p>
       <h3>Delete tag or repository</h3>
-      <p>From the web UI you can delete a single tag or the entire repository. Deleting a repository removes its data from SQLite and deletes the repository folder on SFTP.</p>
+      <p>From the web UI (admin only) you can delete a single tag or the entire repository. Deleting a repository removes its data from SQLite and deletes the repository folder on SFTP. Only repositories known to Refity can be deleted, and the backend refuses any delete outside <code>registry/</code>.</p>
       <h3>Docker daemon: insecure registry</h3>
       <p>If your registry is HTTP (no TLS), configure the Docker daemon to allow it. Edit <code>/etc/docker/daemon.json</code> (Linux) or Docker Desktop settings:</p>
       <pre class="code-block"><code class="language-json">{
@@ -267,11 +274,25 @@ services:
 
       <h2 id="production">Production deployment</h2>
       <ul>
-        <li><strong>TLS:</strong> Run a reverse proxy (nginx, Caddy, Traefik) in front of the backend and frontend. Terminate HTTPS there and proxy to <code>localhost:5000</code> (backend) and <code>localhost:8080</code> (frontend), or serve the frontend as static files from the same domain.</li>
-        <li><strong>Env:</strong> Set <code>JWT_SECRET</code> to a long random value. Set <code>CORS_ORIGINS</code> to your frontend origin(s). Do not commit <code>.env</code>; use secrets or env injection.</li>
+        <li><strong>TLS:</strong> Run a reverse proxy (nginx, Caddy, Traefik) in front of the frontend container and terminate HTTPS there. The frontend nginx already proxies <code>/api</code> and <code>/v2</code>, so one upstream is enough. For large pushes, disable response buffering on the proxy (e.g. Caddy <code>flush_interval -1</code>).</li>
+        <li><strong>Client IP:</strong> If a CDN or provider proxy sits in front, configure your proxy to keep the incoming <code>X-Forwarded-For</code> (e.g. Caddy <code>trusted_proxies</code>) and set <code>TRUSTED_PROXIES</code> to the CDN ranges. Otherwise every client shares one login rate-limit bucket.</li>
+        <li><strong>Env:</strong> Set <code>JWT_SECRET</code> to a random value of 32+ characters. Set <code>CORS_ORIGINS</code> to your frontend origin(s). Do not commit <code>.env</code>; use secrets or env injection.</li>
         <li><strong>SFTP:</strong> Use <code>FTP_KNOWN_HOSTS</code> so the backend verifies the SFTP host key. Prefer a dedicated SFTP user with access only to the path used by Refity.</li>
         <li><strong>Persistence:</strong> Mount the directory that contains <code>refity.db</code> (and any temp storage) so data survives container restarts.</li>
+        <li><strong>Accounts:</strong> Give CI an <code>admin</code> account for pushes; regular users can only pull.</li>
       </ul>
+
+      <h2 id="upgrading">Upgrading</h2>
+      <h3>From 1.2.x to 1.3.0</h3>
+      <ol>
+        <li>Back up <code>refity.db</code>, then pull <code>troke12/refity-backend:v1.3.0</code> and <code>troke12/refity-frontend:v1.3.0</code> and recreate the containers. A migration adds <code>users.token_version</code> automatically; existing sessions stay valid.</li>
+        <li><strong>Only <code>admin</code> accounts can push or delete through <code>/v2/</code>.</strong> Check the account your CI uses.</li>
+        <li>The backend runs as uid <code>10001</code> and chowns its data directories on start. Other mounted files it reads (e.g. <code>FTP_KNOWN_HOSTS</code>) must be readable by that uid.</li>
+        <li>Logging out ends every session of that account. Changing a password signs out other sessions.</li>
+        <li>New repositories must be <code>group/name</code>; new passwords need 12+ characters.</li>
+        <li>Behind a CDN, set <code>TRUSTED_PROXIES</code> (see <a href="docs.html#production">Production deployment</a>).</li>
+      </ol>
+      <p>See the <a href="https://github.com/troke12/refity/releases/tag/v1.3.0" target="_blank" rel="noopener">v1.3.0 release notes</a> for the full list of changes.</p>
 
       <h2 id="backup">Backup &amp; restore</h2>
       <ul>
@@ -282,36 +303,42 @@ services:
 
       <h2 id="security">Security</h2>
       <ul>
-        <li><strong>JWT:</strong> Set <code>JWT_SECRET</code> in production. Do not use the default.</li>
+        <li><strong>Roles:</strong> Every account can pull. Pushing, deleting and managing groups and repositories require the <code>admin</code> role, on both <code>/v2/</code> and the web API.</li>
+        <li><strong>JWT:</strong> Set <code>JWT_SECRET</code> (32+ characters) or keep the generated <code>&lt;data&gt;/jwt-secret</code> private. Tokens last 24 h, are checked against the user on every request, and are revoked on logout or password change.</li>
+        <li><strong>Brute force:</strong> Web logins are limited to 10 failures and registry logins to 20 failures per client IP per 5 minutes. Set <code>TRUSTED_PROXIES</code> so the real client IP is used.</li>
+        <li><strong>Passwords:</strong> 12–72 bytes, stored with bcrypt. The initial admin password is written to a <code>0600</code> file, never to logs.</li>
+        <li><strong>Container:</strong> The backend runs as a non-root user. The web UI sends a Content-Security-Policy, HSTS and <code>X-Frame-Options</code>.</li>
         <li><strong>CORS:</strong> Set <code>CORS_ORIGINS</code> to the exact origin(s) of your frontend.</li>
         <li><strong>SFTP host key:</strong> Use <code>FTP_KNOWN_HOSTS</code> with a path to a <code>known_hosts</code> file to verify the SFTP server and avoid MITM.</li>
         <li><strong>Credentials:</strong> Do not commit <code>.env</code>. Use secrets management or env injection in your deployment.</li>
         <li><strong>TLS:</strong> In production, put the registry behind a reverse proxy (e.g. nginx, Caddy) with HTTPS. Configure Docker clients to trust the registry (insecure registry or valid TLS).</li>
+        <li><strong>Reporting:</strong> See <a href="https://github.com/troke12/refity/blob/master/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a>.</li>
       </ul>
 
       <h2 id="api">API reference</h2>
       <h3>Docker Registry API v2</h3>
-      <p>Refity implements the standard <a href="https://docs.docker.com/registry/spec/api/" target="_blank" rel="noopener">Docker Registry HTTP API v2</a> under <code>/v2/</code>. All <code>docker push</code> and <code>docker pull</code> operations use this API. Authentication for the registry is not required by default; the web UI uses the separate REST API with JWT.</p>
+      <p>Refity implements the standard <a href="https://docs.docker.com/registry/spec/api/" target="_blank" rel="noopener">Docker Registry HTTP API v2</a> under <code>/v2/</code>. All <code>docker push</code> and <code>docker pull</code> operations use this API. It uses HTTP Basic authentication with Refity accounts (<code>docker login</code>): any account can pull; push and delete require <code>admin</code> and otherwise return <code>403 DENIED</code>. Manifests are limited to 4 MiB. The web UI uses the separate REST API with JWT.</p>
       <h3>REST API (web UI)</h3>
       <p>All REST endpoints are under <code>/api/</code> and require a valid JWT in the <code>Authorization: Bearer &lt;token&gt;</code> header (except login).</p>
       <ul>
-        <li><code>POST /api/auth/login</code> — Body: <code>{"username":"admin","password":"..."}</code>. Returns <code>{"token":"..."}</code>.</li>
+        <li><code>POST /api/auth/login</code> — Body: <code>{"username":"admin","password":"..."}</code>. Returns <code>{"token":"..."}</code>. Rate-limited per client IP.</li>
+        <li><code>POST /api/auth/logout</code> — Revokes every token of the current user (requires JWT).</li>
         <li><code>GET /api/auth/me</code> — Current user (requires JWT).</li>
-        <li><code>PUT /api/auth/password</code> — Body: <code>{"current_password":"...","new_password":"..."}</code> (requires JWT).</li>
+        <li><code>PUT /api/auth/password</code> — Body: <code>{"current_password":"...","new_password":"..."}</code> (requires JWT). New password: 12–72 bytes. Returns a new <code>token</code>; older tokens stop working.</li>
         <li><code>GET /api/dashboard</code> — Dashboard data (groups, total images, total size; optional FTP usage if enabled).</li>
         <li><code>GET /api/groups</code> — List groups.</li>
-        <li><code>POST /api/groups</code> — Body: <code>{"name":"myteam"}</code>. Create group.</li>
+        <li><code>POST /api/groups</code> — Body: <code>{"name":"myteam"}</code>. Create group (admin).</li>
         <li><code>GET /api/groups/:group/repositories</code> — List repositories in a group (with tags).</li>
         <li><code>GET /api/groups/:group/repositories/:repo/tags</code> — List tags for a repository.</li>
-        <li><code>DELETE /api/repositories/:name</code> — Delete a repository (name is <code>group/repo</code>).</li>
-        <li><code>DELETE /api/repositories/:name/tags/:tag</code> — Delete a tag.</li>
+        <li><code>DELETE /api/repositories/:name</code> — Delete a repository (admin; name is <code>group/repo</code>, URL-encoded as <code>group%2Frepo</code>). Unknown names return <code>404</code>, invalid names <code>400</code>.</li>
+        <li><code>DELETE /api/repositories/:name/tags/:tag</code> — Delete a tag (admin).</li>
         <li><code>GET /api/ftp/usage</code> — Hetzner Storage Box usage (only when <code>FTP_USAGE_ENABLED=true</code>).</li>
       </ul>
       <p>Example: login and get dashboard:</p>
       <pre class="code-block"><code class="language-bash"># Login
 TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin"}' | jq -r '.token')
+  -d "{\"username\":\"admin\",\"password\":\"$REFITY_PASSWORD\"}" | jq -r '.token')
 
 # Get dashboard
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/dashboard</code></pre>
@@ -322,6 +349,10 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/dashboard</c
         <li><strong>Cannot connect to SFTP:</strong> Check <code>FTP_HOST</code>, <code>FTP_PORT</code>, firewall, and credentials. For Hetzner Storage Box use port <code>23</code> if required. If using <code>FTP_KNOWN_HOSTS</code>, ensure the file is correct and mounted.</li>
         <li><strong>Dashboard shows wrong total images or size:</strong> Dashboard is cached. Push invalidates the cache; if you changed data outside Refity, restart the backend or wait for cache expiry.</li>
         <li><strong>Tag size shows as very small (e.g. few KB):</strong> For manifest lists, size is computed from sub-manifests’ layers. If a sub-manifest is missing on SFTP or fetch fails, that part is skipped; check backend logs and SFTP layout.</li>
+        <li><strong>Push fails with <code>denied: requested access to the resource is denied</code> (403):</strong> The account is not an admin. Only admins can push; use an admin account for CI.</li>
+        <li><strong><code>429 Too Many Requests</code> on login:</strong> The client IP hit the login limit. Wait 5 minutes. If unrelated clients are blocked together, the backend sees your proxy instead of the client: configure <code>trusted_proxies</code> on your proxy and <code>TRUSTED_PROXIES</code> on the backend.</li>
+        <li><strong>Backend fails with <code>permission denied</code> after upgrading:</strong> The backend runs as uid <code>10001</code>. Make mounted files such as <code>known_hosts</code> readable (e.g. <code>chmod 644</code>).</li>
+        <li><strong>Forgot the initial admin password:</strong> Read <code>/app/data/initial-admin-password</code> in the backend container. The file is only written when the database is first created.</li>
         <li><strong>CORS errors in browser:</strong> Set <code>CORS_ORIGINS</code> to the exact origin of the frontend (e.g. <code>https://refity.example.com</code>). No trailing slash.</li>
       </ul>
 
