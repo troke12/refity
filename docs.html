@@ -17,64 +17,82 @@
   <meta name="twitter:title" content="Refity Documentation" />
   <meta name="twitter:description" content="Install, config, API reference for Refity Docker registry with SFTP." />
   <base href="/refity/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230066CC'><path d='M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V6h4.17l2 2H20v10z'/></svg>" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%231d2e4b'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfbf6'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%23c4370e'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#e3e6e0" />
+  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Refity","item":"https://troke.id/refity/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://troke.id/refity/docs.html"}]}
   </script>
 </head>
 <body>
-  <header class="header">
-    <div class="header-inner">
-      <a href="index.html" class="logo">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <nav class="nav">
+  <a class="skip" href="docs.html#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav class="nav" aria-label="Main">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
-        <a href="docs.html" class="active">Docs</a>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-outline">GitHub</a>
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
-      <button class="nav-toggle" aria-label="Toggle menu" id="navToggle">
-        <i class="bi bi-list"></i>
-      </button>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="nav-mobile" id="navMobile">
+    <nav class="nav-mobile" id="navMobile" aria-label="Main">
       <a href="index.html">Home</a>
       <a href="compare.html">Why SFTP</a>
       <a href="features.html">Features</a>
-      <a href="docs.html" class="active">Docs</a>
-      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-    </div>
-  </header>
-
-  <main class="docs-layout">
-    <nav class="docs-toc" aria-label="Documentation contents">
-      <div class="docs-toc-title">On this page</div>
-      <a href="docs.html#overview">Overview</a>
-      <a href="docs.html#concepts">Concepts</a>
-      <a href="docs.html#requirements">Requirements</a>
-      <a href="docs.html#quick-start">Quick start</a>
-      <a href="docs.html#installation">Installation details</a>
-      <a href="docs.html#configuration">Configuration reference</a>
-      <a href="docs.html#architecture">Architecture</a>
-      <a href="docs.html#usage">Using the registry</a>
-      <a href="docs.html#production">Production deployment</a>
-      <a href="docs.html#upgrading">Upgrading</a>
-      <a href="docs.html#backup">Backup &amp; restore</a>
-      <a href="docs.html#security">Security</a>
-      <a href="docs.html#api">API reference</a>
-      <a href="docs.html#troubleshooting">Troubleshooting</a>
-      <a href="docs.html#faq">FAQ</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </nav>
-    <div class="docs-body page-content">
+    <div class="rail" aria-hidden="true"></div>
+  </header>
+  <main id="main">
+    <div class="wrap docs">
+      <div class="docs-toc-mobile">
+        <label class="sr-only" for="docsJump">Jump to section</label>
+        <select id="docsJump">
+          <option value="overview">Overview</option>
+          <option value="concepts">Concepts</option>
+          <option value="requirements">Requirements</option>
+          <option value="quick-start">Quick start</option>
+          <option value="installation">Installation details</option>
+          <option value="configuration">Configuration reference</option>
+          <option value="architecture">Architecture</option>
+          <option value="usage">Using the registry</option>
+          <option value="production">Production deployment</option>
+          <option value="upgrading">Upgrading</option>
+          <option value="backup">Backup &amp; restore</option>
+          <option value="security">Security</option>
+          <option value="api">API reference</option>
+          <option value="troubleshooting">Troubleshooting</option>
+          <option value="faq">FAQ</option>
+        </select>
+      </div>
+      <nav class="docs-toc" aria-label="Documentation contents">
+        <span class="docs-toc-title tag">On this page</span>
+        <ol>
+          <li><a href="docs.html#overview">Overview</a></li>
+          <li><a href="docs.html#concepts">Concepts</a></li>
+          <li><a href="docs.html#requirements">Requirements</a></li>
+          <li><a href="docs.html#quick-start">Quick start</a></li>
+          <li><a href="docs.html#installation">Installation details</a></li>
+          <li><a href="docs.html#configuration">Configuration reference</a></li>
+          <li><a href="docs.html#architecture">Architecture</a></li>
+          <li><a href="docs.html#usage">Using the registry</a></li>
+          <li><a href="docs.html#production">Production deployment</a></li>
+          <li><a href="docs.html#upgrading">Upgrading</a></li>
+          <li><a href="docs.html#backup">Backup &amp; restore</a></li>
+          <li><a href="docs.html#security">Security</a></li>
+          <li><a href="docs.html#api">API reference</a></li>
+          <li><a href="docs.html#troubleshooting">Troubleshooting</a></li>
+          <li><a href="docs.html#faq">FAQ</a></li>
+        </ol>
+      </nav>
+      <article class="docs-body">
+
       <h1 id="overview">Documentation</h1>
       <p>Refity is a self-hosted Docker private registry that stores all image blobs and manifests on an SFTP server. It implements the <a href="https://docs.docker.com/registry/spec/api/" target="_blank" rel="noopener">Docker Registry HTTP API v2</a> and adds a REST API and web UI for managing groups and repositories.</p>
 
@@ -118,7 +136,8 @@ cp .env.example .env</code></pre>
         <li><strong>Frontend</strong> — Built with Vite; served by nginx in the container on port <code>8080</code>. In Docker, the frontend uses same-origin <code>/api/*</code> and nginx proxies to the backend.</li>
       </ul>
       <p>You can either use the <code>docker-compose.yml</code> in the repository or create your own stack using the published images on Docker Hub.</p>
-      <p><strong>Note:</strong> Docker Compose networking uses the <strong>service name</strong> as the hostname (not <code>container_name</code>). If you rename the backend service, update <code>BACKEND_UPSTREAM</code> on the frontend service. You can set it as <code>backend:5000</code> or <code>http://backend:5000</code>.</p>      <p><strong>Sample <code>docker-compose.yml</code> using troke12/refity images (starter):</strong></p>
+      <p><strong>Note:</strong> Docker Compose networking uses the <strong>service name</strong> as the hostname (not <code>container_name</code>). If you rename the backend service, update <code>BACKEND_UPSTREAM</code> on the frontend service. You can set it as <code>backend:5000</code> or <code>http://backend:5000</code>.</p>
+      <p><strong>Sample <code>docker-compose.yml</code> using troke12/refity images (starter):</strong></p>
       <pre class="code-block"><code class="language-yaml">version: "3.9"
 
 services:
@@ -373,55 +392,28 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/dashboard</c
       <p>Image manifests store layer sizes as compressed (blob) sizes. The UI shows that sum. Docker Desktop often shows “virtual size” (uncompressed on disk). Both are correct; they measure different things.</p>
       <h3>More details?</h3>
       <p>See the <a href="https://github.com/troke12/refity/blob/master/README.md" target="_blank" rel="noopener">README on GitHub</a> for architecture diagrams, development setup, and contribution guidelines.</p>
+      </article>
     </div>
   </main>
-
-  <footer class="footer">
-    <div class="footer-inner">
-      <a href="index.html" class="footer-brand">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <div class="footer-links">
+  <div class="rail" aria-hidden="true"></div>
+  <footer class="site-footer">
+    <div class="wrap bar">
+      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
         <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-      </div>
-      <p class="footer-copy">&copy; 2025</p>
+      </nav>
+      <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
     </div>
   </footer>
-
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <script>hljs.highlightAll();</script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script>mermaid.initialize({ startOnLoad: true });</script>
-  <script src="script.js"></script>
-  <script>
-    (function() {
-      var toc = document.querySelector('.docs-toc');
-      if (!toc) return;
-      var links = toc.querySelectorAll('.docs-toc a[href*="#"]');
-      var ids = Array.prototype.map.call(links, function(a) {
-        var h = a.getAttribute('href');
-        var i = h.indexOf('#');
-        return i >= 0 ? h.slice(i + 1) : '';
-      });
-      function updateActive() {
-        var scroll = window.scrollY;
-        var header = 80;
-        var current = ids.filter(function(id) {
-          var el = document.getElementById(id);
-          return el && el.getBoundingClientRect().top <= header + 50;
-        }).pop();
-        links.forEach(function(a, i) {
-          a.classList.toggle('active', ids[i] === current);
-        });
-      }
-      window.addEventListener('scroll', updateActive);
-      window.addEventListener('load', updateActive);
-    })();
-  </script>
+  <script>mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: { fontFamily: 'Barlow, system-ui, sans-serif', primaryColor: '#fbfbf6', primaryBorderColor: '#15191a', primaryTextColor: '#15191a', lineColor: '#464e49', secondaryColor: '#e3e6e0', tertiaryColor: '#f3f4ee', actorBkg: '#1d2e4b', actorTextColor: '#f3f1e8', actorBorder: '#1d2e4b', noteBkgColor: '#f3f4ee', noteBorderColor: '#b4bab1', signalColor: '#15191a', signalTextColor: '#15191a' } });
+    mermaid.run().then(function () { var id = location.hash.slice(1); var el = id && document.getElementById(id); if (el) el.scrollIntoView(); });</script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

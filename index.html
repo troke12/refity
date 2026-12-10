@@ -17,12 +17,11 @@
   <meta name="twitter:title" content="Refity – Docker Private Registry with SFTP Storage" />
   <meta name="twitter:description" content="The only Docker registry with SFTP backend. Self-hosted, open source. Alternative to Harbor & Nexus." />
   <base href="/refity/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230066CC'><path d='M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V6h4.17l2 2H20v10z'/></svg>" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%231d2e4b'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfbf6'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%23c4370e'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#e3e6e0" />
+  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,152 +57,160 @@
   </script>
 </head>
 <body>
-  <header class="header">
-    <div class="header-inner">
-      <a href="index.html" class="logo">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <nav class="nav">
-        <a href="index.html" class="active">Home</a>
+  <a class="skip" href="index.html#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-outline">GitHub</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
-      <button class="nav-toggle" aria-label="Toggle menu" id="navToggle">
-        <i class="bi bi-list"></i>
-      </button>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="nav-mobile" id="navMobile">
-      <a href="index.html" class="active">Home</a>
+    <nav class="nav-mobile" id="navMobile" aria-label="Main">
+      <a href="index.html" aria-current="page">Home</a>
       <a href="compare.html">Why SFTP</a>
       <a href="features.html">Features</a>
       <a href="docs.html">Docs</a>
-      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-    </div>
+      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </nav>
+    <div class="rail" aria-hidden="true"></div>
   </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-h">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="plate">
+            <h1 id="hero-h">The first and only Docker registry with <em>SFTP</em> storage.</h1>
+            <p class="lead">Harbor, Nexus and the standard Docker Registry keep images on local disk or cloud object storage. Refity stores every layer and manifest on your SFTP server. Your storage, your rules.</p>
+            <div class="plate-foot"><span class="tag">Open source &middot; v1.3.0</span><span class="barcode" aria-hidden="true"></span></div>
+          </div>
+          <div class="cmd">
+            <div class="cmd-head"><span class="tag">Quick start</span><button class="copy" type="button" data-copy="qs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="label">Copy</span></button></div>
+            <pre id="qs" data-text="git clone https://github.com/troke12/refity.git
+cd refity &amp;&amp; cp .env.example .env
+docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span>git clone https://github.com/troke12/refity.git
+<span class="p">$ </span>cd refity &amp;&amp; cp .env.example .env
+<span class="p">$ </span>docker compose up -d</pre>
+          </div>
+          <div class="hero-actions">
+            <a href="docs.html#quick-start" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Get started</a>
+            <a href="compare.html" class="btn-quiet btn">Why SFTP?</a>
+            <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn-quiet btn">GitHub</a>
+          </div>
+        </div>
+        <figure class="vault-fig" style="margin:0">
+          <div class="vault" id="vault">
+            <ol class="shelf" aria-label="Files written to SFTP by one docker push">
+          <li class="cart" data-path="registry/myteam/api/blobs/sha256:9c2e41f0…"><span class="wp"></span><span class="spine"><b>Blob &middot; 3.6 MB</b><span>sha256:9c2e41f0</span></span><span class="window"></span></li>
+          <li class="cart" data-path="registry/myteam/api/blobs/sha256:5b7a0d3e…"><span class="wp"></span><span class="spine"><b>Blob &middot; 214 KB</b><span>sha256:5b7a0d3e</span></span><span class="window"></span></li>
+          <li class="cart" data-path="registry/myteam/api/blobs/sha256:e81c6a92…"><span class="wp"></span><span class="spine"><b>Blob &middot; 18.4 MB</b><span>sha256:e81c6a92</span></span><span class="window"></span></li>
+          <li class="cart" data-path="registry/myteam/api/blobs/sha256:31d4fa07…"><span class="wp"></span><span class="spine"><b>Blob &middot; 2.1 MB</b><span>sha256:31d4fa07</span></span><span class="window"></span></li>
+          <li class="cart" data-path="registry/myteam/api/blobs/sha256:a0f3c5b8…"><span class="wp"></span><span class="spine"><b>Config &middot; 1.4 KB</b><span>sha256:a0f3c5b8</span></span><span class="window"></span></li>
+          <li class="cart is-manifest" data-path="registry/myteam/api/manifests/v1.3.0"><span class="wp"></span><span class="spine"><b>Manifest</b><span>myteam/api:v1.3.0</span></span><span class="window"></span></li>
+            </ol>
+          </div>
+          <div class="rail" aria-hidden="true"></div>
+          <div class="readout">
+            <span class="tag">sftp &rsaquo;</span>
+            <output id="vaultOut" aria-live="off">registry/myteam/api/manifests/v1.3.0</output>
+            <button class="replay" id="vaultReplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>Push again</button>
+          </div>
+          <figcaption class="vault-note">One <code>docker push myteam/api:v1.3.0</code>, as it lands on your storage box. Digests and sizes are illustrative.</figcaption>
+        </figure>
+      </div>
+    </section>
 
-  <main>
-    <section class="hero">
-      <div class="hero-inner">
-        <span class="badge badge-first">First in the world</span>
-        <h1>The only Docker registry with SFTP storage.</h1>
-        <p class="hero-lead">Harbor, Nexus, and the standard Docker Registry use local disk or cloud object storage. Refity is the first—and only—to store every layer and manifest on your SFTP server. Your storage, your control, no lock-in.</p>
-        <div class="hero-cta">
-          <a href="docs.html" class="btn btn-primary btn-lg">
-            <i class="bi bi-rocket-takeoff"></i>
-            Get started
-          </a>
-          <a href="compare.html" class="btn btn-secondary btn-lg">
-            <i class="bi bi-grid-3x3-gap"></i>
-            Why SFTP?
-          </a>
-          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-outline btn-lg">
-            <i class="bi bi-github"></i>
-            GitHub
-          </a>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course shell shell-navy on-shell" aria-labelledby="sftp-h">
+      <div class="wrap tree-grid">
+        <div>
+          <h2 id="sftp-h" class="h-course">Not local disk. Not S3. SFTP.</h2>
+          <p class="lead" style="margin-top:1.1rem">Use a Hetzner Storage Box, any VPS, or the SFTP server you already have. Same <code>docker push</code> and <code>docker pull</code>, full Docker Registry v2 API. Blobs and manifests are plain files you can list, back up and rsync.</p>
+          <div class="actions"><a href="compare.html" class="btn btn-label">See how Refity compares to Harbor &amp; Nexus<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+        </div>
+        <div class="index-card">
+          <header><span class="tag">Your SFTP server</span><span>ls -R registry/</span></header>
+<pre><span class="d">registry/</span>
+<span class="d">└─ myteam/</span>
+   <span class="d">└─ api/</span>
+      <span class="d">├─ blobs/</span>
+      <span class="d">│  ├─</span> sha256:9c2e41f0…
+      <span class="d">│  ├─</span> sha256:e81c6a92…
+      <span class="d">│  └─</span> sha256:a0f3c5b8…
+      <span class="d">└─ manifests/</span>
+         <span class="d">├─</span> <span class="k">v1.3.0</span>
+         <span class="d">└─</span> sha256:7d10b2c4…</pre>
+          <footer>Layout from the backend: <code>registry/&lt;group&gt;/&lt;repo&gt;/blobs</code> and <code>/manifests</code>, by digest and by tag.</footer>
         </div>
       </div>
     </section>
 
-    <section class="diff-band">
-      <div class="diff-band-inner">
-        <h2>Not local disk. Not S3. SFTP.</h2>
-        <p>Use Hetzner Storage Box, any VPS, or your existing SFTP. Same <code>docker push</code> and <code>docker pull</code>. Full Docker Registry v2 API.</p>
-        <a href="compare.html" class="btn">See how Refity compares to Harbor & Nexus</a>
-      </div>
-    </section>
-
-    <section class="section section-alt">
-      <div class="container">
-        <h2 class="section-title">Why Refity</h2>
-        <p class="section-lead">Lightweight, open source, and the only one that backs your registry with SFTP. Use the storage you already have.</p>
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-hdd-network"></i></div>
-            <h3>SFTP backend</h3>
-            <p>Every blob and manifest on your SFTP server. No proprietary storage—Hetzner, VPS, or any SFTP.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-box"></i></div>
-            <h3>Docker v2 API</h3>
-            <p>Standard <code>docker push</code> and <code>docker pull</code>. Works with Docker CLI and CI.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-window-stack"></i></div>
-            <h3>Web UI</h3>
-            <p>Browse groups, list tags, copy pull commands. Responsive and simple.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-shield-lock"></i></div>
-            <h3>JWT auth</h3>
-            <p>Revocable sessions, admin-only push, login rate limits. Optional Hetzner usage dashboard; works without it.</p>
-          </div>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course" aria-labelledby="why-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="why-h" class="h-course">Why Refity</h2>
+          <p class="lead">Lightweight, open source, and backed by SFTP. Use the storage you already pay for.</p>
         </div>
-        <p style="text-align: center; margin-top: 2rem;">
-          <a href="features.html" class="btn btn-outline">See all features</a>
-        </p>
+        <ul class="ledger">
+          <li><span class="swatch" aria-hidden="true"></span><h3>SFTP backend</h3><p>Every blob and manifest on your SFTP server. No proprietary storage: Hetzner, a VPS, or any SFTP.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Docker v2 API</h3><p>Standard <code>docker push</code> and <code>docker pull</code>. Works with the Docker CLI and CI.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Web UI</h3><p>Browse groups, list tags, copy pull commands. Responsive and simple.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Accounts &amp; roles</h3><p>Revocable sessions, admin-only push, login rate limits. Optional Hetzner usage dashboard; works without it.</p></li>
+        </ul>
+        <p class="after-steps"><a href="features.html" class="btn btn-label">See all features<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
       </div>
     </section>
 
-    <section class="section">
-      <div class="container">
-        <h2 class="section-title">Quick start</h2>
-        <p class="section-lead">Clone, set SFTP credentials in <code>.env</code>, and run with Docker Compose.</p>
-        <div class="flow">
-          <div class="flow-step">
-            <span class="flow-num">1</span>
-            <p><strong>Deploy</strong> Refity and point it at your SFTP server.</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">2</span>
-            <p><strong>Create groups</strong> in the web UI (e.g. <code>myteam</code>).</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">3</span>
-            <p><strong>Push</strong> with <code>docker push your-registry/myteam/app:latest</code>.</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">4</span>
-            <p><strong>Pull</strong> from anywhere. List tags and copy commands in the UI.</p>
-          </div>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course course-concrete" aria-labelledby="qs-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="qs-h" class="h-course">Quick start</h2>
+          <p class="lead">Clone, set your SFTP credentials in <code>.env</code>, and run with Docker Compose.</p>
         </div>
-        <p style="text-align: center; margin-top: 2rem;">
-          <a href="docs.html" class="btn btn-primary">Full documentation</a>
-        </p>
+        <ol class="steps">
+          <li><h3>Deploy</h3><p>Run Refity and point it at your SFTP server.</p></li>
+          <li><h3>Create groups</h3><p>In the web UI, e.g. <code>myteam</code>. Groups are never auto-created on push.</p></li>
+          <li><h3>Push</h3><p><code>docker login</code> as an admin, then <code>docker push</code> to <code>your-registry/myteam/app</code>.</p></li>
+          <li><h3>Pull</h3><p>From anywhere, with any account. List tags and copy commands in the UI.</p></li>
+        </ol>
+        <p class="after-steps"><a href="docs.html" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Full documentation</a></p>
       </div>
     </section>
 
-    <section class="section cta-section section-alt">
-      <div class="container">
-        <h2 class="section-title">Ready to run your own registry on SFTP?</h2>
-        <p class="section-lead">Refity is open source. Clone, configure, and deploy in minutes.</p>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-primary btn-lg">
-          <i class="bi bi-github"></i>
-          Get Refity on GitHub
-        </a>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course shell shell-oxblood on-shell" aria-labelledby="close-h">
+      <div class="wrap close-grid">
+        <div>
+          <h2 id="close-h">Ready to run your own registry on SFTP?</h2>
+          <p class="lead">Refity is open source. Clone, configure, and deploy in minutes.</p>
+        </div>
+        <div class="actions">
+          <a href="docs.html#quick-start" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Read the docs</a>
+          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get Refity on GitHub</a>
+        </div>
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="footer-inner">
-      <a href="index.html" class="footer-brand">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <div class="footer-links">
+  <div class="rail" aria-hidden="true"></div>
+  <footer class="site-footer">
+    <div class="wrap bar">
+      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
         <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-      </div>
-      <p class="footer-copy">&copy; 2025</p>
+      </nav>
+      <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
     </div>
   </footer>
-
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

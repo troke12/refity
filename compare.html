@@ -17,263 +17,160 @@
   <meta name="twitter:title" content="Refity vs Harbor vs Nexus – Why SFTP?" />
   <meta name="twitter:description" content="Docker registry comparison: Refity is the only one with SFTP storage." />
   <base href="/refity/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230066CC'><path d='M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V6h4.17l2 2H20v10z'/></svg>" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%231d2e4b'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfbf6'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%23c4370e'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#e3e6e0" />
+  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Refity","item":"https://troke.id/refity/"},{"@type":"ListItem","position":2,"name":"Why SFTP","item":"https://troke.id/refity/compare.html"}]}
   </script>
 </head>
 <body>
-  <header class="header">
-    <div class="header-inner">
-      <a href="index.html" class="logo">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <nav class="nav">
+  <a class="skip" href="compare.html#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav class="nav" aria-label="Main">
         <a href="index.html">Home</a>
-        <a href="compare.html" class="active">Why SFTP</a>
+        <a href="compare.html" aria-current="page">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-outline">GitHub</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
-      <button class="nav-toggle" aria-label="Toggle menu" id="navToggle">
-        <i class="bi bi-list"></i>
-      </button>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="nav-mobile" id="navMobile">
+    <nav class="nav-mobile" id="navMobile" aria-label="Main">
       <a href="index.html">Home</a>
-      <a href="compare.html" class="active">Why SFTP</a>
+      <a href="compare.html" aria-current="page">Why SFTP</a>
       <a href="features.html">Features</a>
       <a href="docs.html">Docs</a>
-      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-    </div>
+      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </nav>
+    <div class="rail" aria-hidden="true"></div>
   </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-inner">
-        <span class="badge badge-first">First in the world</span>
-        <h1>Why SFTP?</h1>
-        <p class="hero-lead">Every other Docker registry—Harbor, Nexus Repository, the official Distribution registry—stores blobs on local filesystem or cloud object storage (S3, GCS, Azure). Refity is the only one that uses SFTP.</p>
+  <main id="main">
+    <section class="page-head" aria-labelledby="page-h">
+      <div class="wrap page-head-grid">
+        <div>
+          <h1 id="page-h">Why <em>SFTP</em>?</h1>
+          <p class="lead">Every other Docker registry (Harbor, Nexus Repository, the official Distribution registry) stores blobs on the local filesystem or cloud object storage: S3, GCS, Azure. Refity is the only one that uses SFTP.</p>
+        </div>
+        <span class="stamp">First in the world</span>
       </div>
     </section>
 
-    <section class="section section-alt">
-      <div class="container">
-        <h2 class="section-title">Storage backend comparison</h2>
-        <p class="section-lead">Refity is the only registry that backs your container images with SFTP. That means you can use Hetzner Storage Box, any VPS, or existing file storage without adopting a new storage API.</p>
-        <div class="comparison-wrap">
-          <table class="comparison-table">
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th>Refity</th>
-                <th>Harbor</th>
-                <th>Nexus Repository</th>
-                <th>Docker Registry (distribution)</th>
-              </tr>
-            </thead>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course" aria-labelledby="backend-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="backend-h" class="h-course">Storage backend comparison</h2>
+          <p class="lead">Refity is the only registry that backs your container images with SFTP. Use a Hetzner Storage Box, any VPS, or existing file storage without adopting a new storage API.</p>
+        </div>
+        <div class="inventory-wrap">
+          <table class="inventory">
+            <thead><tr><th scope="col">Feature</th><th scope="col" class="us">Refity</th><th scope="col">Harbor</th><th scope="col">Nexus Repository</th><th scope="col">Docker Registry (distribution)</th></tr></thead>
             <tbody>
-              <tr>
-                <td><strong>SFTP / SSH file storage</strong></td>
-                <td class="check">✓ Yes</td>
-                <td class="mute">—</td>
-                <td class="mute">—</td>
-                <td class="mute">—</td>
-              </tr>
-              <tr>
-                <td>Local filesystem</td>
-                <td class="mute">—</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-              </tr>
-              <tr>
-                <td>S3 / GCS / Azure blob</td>
-                <td class="mute">—</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="check">✓ (via driver)</td>
-              </tr>
-              <tr>
-                <td>Docker Registry v2 API</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-              </tr>
-              <tr>
-                <td>Web UI for repos & tags</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="check">✓</td>
-                <td class="mute">—</td>
-              </tr>
+              <tr><th scope="row">SFTP / SSH file storage</th><td class="us"><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td></tr>
+              <tr><th scope="row">Local filesystem</th><td class="us"><span class="no">No</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td></tr>
+              <tr><th scope="row">S3 / GCS / Azure blob</th><td class="us"><span class="no">No</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span> <span class="no">(via driver)</span></td></tr>
+              <tr><th scope="row">Docker Registry v2 API</th><td class="us"><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td></tr>
+              <tr><th scope="row">Web UI for repos &amp; tags</th><td class="us"><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="yes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Yes</span></td><td><span class="no">No</span></td></tr>
             </tbody>
           </table>
         </div>
-        <div class="quote-block">
-          <p><strong>Refity is the first and only Docker registry that stores image layers and manifests on an SFTP server.</strong> No other open-source or commercial registry offers SFTP as a primary storage backend. If you want <code>docker push</code> and <code>docker pull</code> with data living on your SFTP (e.g. Hetzner Storage Box, your own server), Refity is the only option.</p>
-        </div>
-
-        <h2 class="section-title" style="margin-top: 3rem;">System requirements</h2>
-        <p class="section-lead">Refity keeps compute and local disk minimal because image data lives on SFTP. Harbor and Nexus need more RAM and disk for their stack and local/blob storage.</p>
-        <div class="comparison-wrap">
-          <table class="comparison-table">
-            <thead>
-              <tr>
-                <th>Resource</th>
-                <th>Refity</th>
-                <th>Harbor</th>
-                <th>Nexus Repository</th>
-                <th>Docker Registry</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>CPU (min)</strong></td>
-                <td>1 core</td>
-                <td>2 cores</td>
-                <td>2 cores</td>
-                <td>1 core</td>
-              </tr>
-              <tr>
-                <td><strong>RAM (min)</strong></td>
-                <td>512 MB – 1 GB</td>
-                <td>4 GB</td>
-                <td>8 GB</td>
-                <td>~512 MB – 1 GB</td>
-              </tr>
-              <tr>
-                <td><strong>Local disk</strong></td>
-                <td>5–10 GB (temp + SQLite)</td>
-                <td>40 GB (min) – 160 GB (rec.)</td>
-                <td>20–200+ GB (app + blobs or DB)</td>
-                <td>Varies (or use S3)</td>
-              </tr>
-              <tr>
-                <td><strong>Image storage</strong></td>
-                <td>On SFTP (separate)</td>
-                <td>Local or S3/GCS/Azure</td>
-                <td>Local or S3/GCS/Azure</td>
-                <td>Local or driver (S3, etc.)</td>
-              </tr>
-              <tr>
-                <td><strong>Database</strong></td>
-                <td>SQLite (embedded)</td>
-                <td>PostgreSQL (optional)</td>
-                <td>H2 (small) or PostgreSQL</td>
-                <td>None (stateless)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="quick-start-note" style="margin-top: 0.5rem;">Sources: <a href="https://goharbor.io/docs/latest/install-config/installation-prereqs/" target="_blank" rel="noopener">Harbor prerequisites</a>, <a href="https://help.sonatype.com/repomanager3/installation/system-requirements" target="_blank" rel="noopener">Nexus Repository system requirements</a>. Refity and Docker Registry: lightweight single-process; Refity metadata in SQLite.</p>
-
-        <h2 class="section-title" style="margin-top: 3rem;">Typical cost (self‑hosted)</h2>
-        <p class="section-lead">Rough monthly cost for a small team. Software is free (open source); you pay for compute and storage. Refity separates compute (small) from storage (SFTP), so you can use cheap SFTP (e.g. Hetzner) and a tiny VPS.</p>
-        <div class="comparison-wrap">
-          <table class="comparison-table">
-            <thead>
-              <tr>
-                <th>Solution</th>
-                <th>Compute (VM/VPS)</th>
-                <th>Storage</th>
-                <th>Rough total / month</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Refity</strong></td>
-                <td>Small VPS (1 vCPU, 1 GB RAM) ~€4–6</td>
-                <td>SFTP only, e.g. Hetzner Storage Box 1 TB ~€3.50</td>
-                <td><strong>~€8–10</strong> (1 TB)</td>
-              </tr>
-              <tr>
-                <td><strong>Harbor</strong></td>
-                <td>VM (2–4 CPU, 4–8 GB RAM) ~€15–35</td>
-                <td>40–160 GB local or S3/GCS</td>
-                <td>~€20–50+ (depends on disk/object storage)</td>
-              </tr>
-              <tr>
-                <td><strong>Nexus Repository</strong></td>
-                <td>VM (2+ CPU, 8 GB RAM) ~€20–40</td>
-                <td>Local or S3; PostgreSQL if prod</td>
-                <td>~€25–60+ (OSS); Pro is paid license</td>
-              </tr>
-              <tr>
-                <td><strong>Docker Registry</strong></td>
-                <td>Minimal VM ~€4–8</td>
-                <td>Local or S3 (you pay)</td>
-                <td>~€5–30+ (depends on storage)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="quick-start-note" style="margin-top: 0.5rem;">Prices are illustrative (EU VPS and <a href="https://www.hetzner.com/storage/storage-box" target="_blank" rel="noopener">Hetzner Storage Box</a>). Refity: no license fee; you only pay for a small server + SFTP storage. With Hetzner BX21 (5 TB) ~€11/mo + same small VPS, total stays ~€15–17/mo for 5 TB.</p>
+        <p class="callout-claim"><strong>Refity is the first and only Docker registry that stores image layers and manifests on an SFTP server.</strong> No other open-source or commercial registry offers SFTP as a primary storage backend. If you want <code>docker push</code> and <code>docker pull</code> with data living on your SFTP server, Refity is the option.</p>
       </div>
     </section>
 
-    <section class="section">
-      <div class="container">
-        <h2 class="section-title">When SFTP makes sense</h2>
-        <p class="section-lead">Use Refity when you want a Docker registry but your storage is SFTP—or when SFTP is the right fit.</p>
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-server"></i></div>
-            <h3>Hetzner Storage Box</h3>
-            <p>Storage Box is SFTP-based. Refity plugs in directly. Optional dashboard shows usage from the Hetzner API.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-hdd"></i></div>
-            <h3>Existing SFTP or NAS</h3>
-            <p>You already have an SFTP server or NAS that exposes SFTP. Use it as the backend without adding S3 or another storage layer.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-shield-check"></i></div>
-            <h3>Simpler ops</h3>
-            <p>No object-storage credentials or buckets. One SSH/SFTP account, standard file access, backups with familiar tools.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-icon"><i class="bi bi-lock"></i></div>
-            <h3>Air-gapped / restricted</h3>
-            <p>Environments where only SSH/SFTP is allowed can still run a full Docker registry with Refity.</p>
-          </div>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course course-concrete" aria-labelledby="req-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="req-h" class="h-course">System requirements</h2>
+          <p class="lead">Refity keeps compute and local disk minimal because image data lives on SFTP. Harbor and Nexus need more RAM and disk for their stack and local or blob storage.</p>
         </div>
+        <div class="inventory-wrap">
+          <table class="inventory">
+            <thead><tr><th scope="col">Resource</th><th scope="col" class="us">Refity</th><th scope="col">Harbor</th><th scope="col">Nexus Repository</th><th scope="col">Docker Registry</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">CPU (min)</th><td class="us">1 core</td><td>2 cores</td><td>2 cores</td><td>1 core</td></tr>
+              <tr><th scope="row">RAM (min)</th><td class="us">512 MB – 1 GB</td><td>4 GB</td><td>8 GB</td><td>~512 MB – 1 GB</td></tr>
+              <tr><th scope="row">Local disk</th><td class="us">5–10 GB (temp + SQLite)</td><td>40 GB (min) – 160 GB (rec.)</td><td>20–200+ GB (app + blobs or DB)</td><td>Varies (or use S3)</td></tr>
+              <tr><th scope="row">Image storage</th><td class="us">On SFTP (separate)</td><td>Local or S3/GCS/Azure</td><td>Local or S3/GCS/Azure</td><td>Local or driver (S3, etc.)</td></tr>
+              <tr><th scope="row">Database</th><td class="us">SQLite (embedded)</td><td>PostgreSQL (optional)</td><td>H2 (small) or PostgreSQL</td><td>None (stateless)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="inventory-note">Sources: <a href="https://goharbor.io/docs/latest/install-config/installation-prereqs/" target="_blank" rel="noopener">Harbor prerequisites</a>, <a href="https://help.sonatype.com/repomanager3/installation/system-requirements" target="_blank" rel="noopener">Nexus Repository system requirements</a>. Refity and Docker Registry: lightweight single process; Refity metadata in SQLite.</p>
       </div>
     </section>
 
-    <section class="section cta-section section-alt">
-      <div class="container">
-        <h2 class="section-title">Try Refity</h2>
-        <p class="section-lead">Clone, set your SFTP credentials, and run with Docker Compose.</p>
-        <a href="docs.html" class="btn btn-primary btn-lg">Read the docs</a>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course" aria-labelledby="cost-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="cost-h" class="h-course">Typical cost, self-hosted</h2>
+          <p class="lead">Rough monthly cost for a small team. The software is free; you pay for compute and storage. Refity separates compute (small) from storage (SFTP), so you can pair cheap SFTP with a tiny VPS.</p>
+        </div>
+        <div class="inventory-wrap">
+          <table class="inventory">
+            <thead><tr><th scope="col">Solution</th><th scope="col">Compute (VM/VPS)</th><th scope="col">Storage</th><th scope="col">Rough total / month</th></tr></thead>
+            <tbody>
+              <tr class="us-row"><th scope="row" class="us">Refity</th><td class="us">Small VPS (1 vCPU, 1 GB RAM) ~€4–6</td><td class="us">SFTP only, e.g. Hetzner Storage Box 1 TB ~€3.50</td><td class="us"><strong>~€8–10 (1 TB)</strong></td></tr>
+              <tr><th scope="row">Harbor</th><td>VM (2–4 CPU, 4–8 GB RAM) ~€15–35</td><td>40–160 GB local or S3/GCS</td><td>~€20–50+ (depends on disk/object storage)</td></tr>
+              <tr><th scope="row">Nexus Repository</th><td>VM (2+ CPU, 8 GB RAM) ~€20–40</td><td>Local or S3; PostgreSQL if prod</td><td>~€25–60+ (OSS); Pro is a paid license</td></tr>
+              <tr><th scope="row">Docker Registry</th><td>Minimal VM ~€4–8</td><td>Local or S3 (you pay)</td><td>~€5–30+ (depends on storage)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="inventory-note">Prices are illustrative (EU VPS and <a href="https://www.hetzner.com/storage/storage-box" target="_blank" rel="noopener">Hetzner Storage Box</a>). Refity has no license fee; you only pay for a small server and SFTP storage. With Hetzner BX21 (5 TB) at ~€11/mo and the same small VPS, the total stays ~€15–17/mo for 5 TB.</p>
+      </div>
+    </section>
+
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course shell shell-teal" aria-labelledby="fit-h">
+      <div class="wrap">
+        <div class="course-head course-head-split">
+          <h2 id="fit-h" class="h-course">When SFTP makes sense</h2>
+          <p class="lead">Use Refity when you want a Docker registry and your storage is SFTP, or when SFTP is simply the right fit.</p>
+        </div>
+        <ul class="fit-list">
+          <li><h3>Hetzner Storage Box</h3><p>Storage Box is SFTP-based. Refity plugs in directly, and an optional dashboard shows usage from the Hetzner API.</p></li>
+          <li><h3>Existing SFTP or NAS</h3><p>You already have an SFTP server or a NAS that exposes SFTP. Use it as the backend without adding S3 or another storage layer.</p></li>
+          <li><h3>Simpler ops</h3><p>No object-storage credentials or buckets. One SSH/SFTP account, standard file access, backups with familiar tools.</p></li>
+          <li><h3>Air-gapped / restricted</h3><p>Environments where only SSH/SFTP is allowed can still run a full Docker registry with Refity.</p></li>
+        </ul>
+      </div>
+    </section>
+    <div class="rail" aria-hidden="true"></div>
+    <section class="course shell shell-oxblood on-shell" aria-labelledby="close-h">
+      <div class="wrap close-grid">
+        <div>
+          <h2 id="close-h">Try Refity</h2>
+          <p class="lead">Clone, set your SFTP credentials, and run with Docker Compose.</p>
+        </div>
+        <div class="actions">
+          <a href="docs.html#quick-start" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Read the docs</a>
+          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get Refity on GitHub</a>
+        </div>
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="footer-inner">
-      <a href="index.html" class="footer-brand">
-        <i class="bi bi-box-seam"></i>
-        <span>Refity</span>
-      </a>
-      <div class="footer-links">
+  <div class="rail" aria-hidden="true"></div>
+  <footer class="site-footer">
+    <div class="wrap bar">
+      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfbf6"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0b1220" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#c4370e"/></svg><span>Refity</span></a>
+      <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
         <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
-      </div>
-      <p class="footer-copy">&copy; 2025</p>
+      </nav>
+      <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
     </div>
   </footer>
-
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>
