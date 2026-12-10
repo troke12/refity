@@ -39,15 +39,18 @@ docker-compose up -d
 
 Open:
 
-- Web UI: [http://localhost:8080](http://localhost:8080)
-- Backend API: [http://localhost:5000](http://localhost:5000)
+- Web UI and registry: [http://localhost:8080](http://localhost:8080) (`docker login localhost:8080`)
+- Backend API: `127.0.0.1:5000` (loopback only; go through the frontend on 8080)
 
-Default user:
+Default user: `admin`. Its random password is written on first start to
+`/app/data/initial-admin-password` inside the backend container (mode 0600), not to the log:
 
-- Username: `admin`
-- Password: `admin`
+```sh
+docker compose exec backend cat /app/data/initial-admin-password
+```
 
-Change it after first login.
+Log in, change the password (at least 12 characters), then delete that file. Only admins can push;
+other accounts can pull.
 
 ## License
 

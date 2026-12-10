@@ -30,14 +30,14 @@ func (r *APIRouter) InvalidateDashboardCache() {
 func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	path := req.URL.Path
 
-	// Auth routes (no JWT required)
+	// Login is the only route without a token.
 	if path == "/api/auth/login" && req.Method == http.MethodPost {
 		r.authHandler.LoginHandler(w, req)
 		return
 	}
 
 	if path == "/api/auth/logout" && req.Method == http.MethodPost {
-		r.authHandler.LogoutHandler(w, req)
+		auth.JWTMiddleware(http.HandlerFunc(r.authHandler.LogoutHandler)).ServeHTTP(w, req)
 		return
 	}
 

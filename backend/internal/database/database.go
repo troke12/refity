@@ -4,17 +4,28 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
+
 	"golang.org/x/crypto/bcrypt"
-	"log"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
 type Database struct {
 	db *sql.DB
+	// dataDir holds refity.db; the generated initial admin password is written next to it.
+	dataDir string
 }
+
+// InitialAdminPasswordFile is the file, in the data directory, that receives the generated password of
+// the first admin account. It is written with mode 0600 instead of being logged: container logs are
+// readable by anyone with access to the Docker host or a log pipeline.
+const InitialAdminPasswordFile = "initial-admin-password"
 
 type Image struct {
 	ID        int64     `json:"id"`
@@ -52,6 +63,8 @@ type User struct {
 	PasswordHash string `json:"-"` // Don't expose password hash in JSON
 	Role      string    `json:"role"`
 	CreatedAt time.Time `json:"created_at"`
+	// TokenVersion is bumped on password change and logout; tokens carrying an older version are rejected.
+	TokenVersion int64 `json:"-"`
 }
 
 func NewDatabase(dbPath string) (*Database, error) {
@@ -64,7 +77,7 @@ func NewDatabase(dbPath string) (*Database, error) {
 		return nil, err
 	}
 
-	database := &Database{db: db}
+	database := &Database{db: db, dataDir: filepath.Dir(dbPath)}
 	if err := database.createTables(); err != nil {
 		return nil, err
 	}
@@ -106,6 +119,10 @@ func (d *Database) createTables() error {
 	`)
 	if err != nil {
 		return err
+	}
+
+	if err := d.addColumnIfMissing("users", "token_version", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return fmt.Errorf("add users.token_version: %w", err)
 	}
 
 	// Migration: remove UNIQUE constraint from digest column (if old schema)
@@ -229,21 +246,54 @@ func (d *Database) createDefaultAdmin() error {
 		return err
 	}
 
+	// The password file is written before the account exists: if it cannot be written, no admin is
+	// created and the next start tries again, instead of leaving an admin whose password nobody knows.
+	passwordFile := filepath.Join(d.dataDir, InitialAdminPasswordFile)
+	if err := os.WriteFile(passwordFile, []byte(password+"\n"), 0o600); err != nil {
+		return fmt.Errorf("write initial admin password to %s: %w", passwordFile, err)
+	}
+	if err := os.Chmod(passwordFile, 0o600); err != nil { // WriteFile keeps the mode of an existing file
+		return err
+	}
+
 	_, err = d.db.Exec(`
 		INSERT INTO users (username, password_hash, role, created_at)
 		VALUES (?, ?, 'admin', CURRENT_TIMESTAMP)
 	`, "admin", string(hashedPassword))
 	if err != nil {
+		_ = os.Remove(passwordFile)
 		return err
 	}
-
 	log.Println("==========================================================")
-	log.Println("  DEFAULT ADMIN ACCOUNT CREATED")
-	log.Printf("  Username: admin")
-	log.Printf("  Password: %s", password)
-	log.Println("  CHANGE THIS PASSWORD IMMEDIATELY AFTER FIRST LOGIN")
+	log.Println("  DEFAULT ADMIN ACCOUNT CREATED (username: admin)")
+	log.Printf("  Password written to %s (mode 0600)", passwordFile)
+	log.Println("  Log in, change the password, then delete that file")
 	log.Println("==========================================================")
 	return nil
+}
+
+// addColumnIfMissing adds a column to an existing table (schema upgrades for databases created by older versions).
+func (d *Database) addColumnIfMissing(table, column, definition string) error {
+	rows, err := d.db.Query(`SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	_, err = d.db.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, definition))
+	return err
 }
 
 func (d *Database) Close() error {
@@ -254,9 +304,9 @@ func (d *Database) Close() error {
 func (d *Database) GetUserByUsername(username string) (*User, error) {
 	var user User
 	err := d.db.QueryRow(`
-		SELECT id, username, password_hash, role, created_at
+		SELECT id, username, password_hash, role, created_at, token_version
 		FROM users WHERE username = ?
-	`, username).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt)
+	`, username).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.TokenVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -266,9 +316,9 @@ func (d *Database) GetUserByUsername(username string) (*User, error) {
 func (d *Database) GetUserByID(id int64) (*User, error) {
 	var user User
 	err := d.db.QueryRow(`
-		SELECT id, username, password_hash, role, created_at
+		SELECT id, username, password_hash, role, created_at, token_version
 		FROM users WHERE id = ?
-	`, id).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt)
+	`, id).Scan(&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt, &user.TokenVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +326,14 @@ func (d *Database) GetUserByID(id int64) (*User, error) {
 }
 
 func (d *Database) UpdateUserPassword(id int64, newPasswordHash string) error {
-	_, err := d.db.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, newPasswordHash, id)
+	// Bumping token_version revokes every token issued with the old password.
+	_, err := d.db.Exec(`UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?`, newPasswordHash, id)
+	return err
+}
+
+// RevokeTokens invalidates every token issued to the user so far (used by logout).
+func (d *Database) RevokeTokens(id int64) error {
+	_, err := d.db.Exec(`UPDATE users SET token_version = token_version + 1 WHERE id = ?`, id)
 	return err
 }
 

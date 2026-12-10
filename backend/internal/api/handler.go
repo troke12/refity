@@ -3,10 +3,11 @@ package api
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"refity/backend/internal/driver/sftp"
 	"refity/backend/internal/database"
@@ -193,6 +194,26 @@ func (h *APIHandler) GetRepositoriesHandler(w http.ResponseWriter, r *http.Reque
 	json.NewEncoder(w).Encode(data)
 }
 
+// isGroup reports whether name is a group: listed as one, or the prefix of any repository or image.
+func (h *APIHandler) isGroup(name string) (bool, error) {
+	groups, err := h.db.GetGroups()
+	if err != nil {
+		return false, err
+	}
+	for _, g := range groups {
+		if g == name {
+			return true, nil
+		}
+	}
+	repos, err := h.db.GetRepositoriesByGroup(name)
+	if err != nil {
+		return false, err
+	}
+	return len(repos) > 0, nil
+}
+
+const invalidRepoNameMsg = "Invalid repository name: use group/name with letters, digits, '.', '_' or '-'"
+
 func (h *APIHandler) CreateRepositoryHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -208,9 +229,15 @@ func (h *APIHandler) CreateRepositoryHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Validate repository name
+	// Validate repository name: it becomes an SFTP path, so it must be a safe registry name.
 	if req.Name == "" {
 		http.Error(w, "Repository name is required", http.StatusBadRequest)
+		return
+	}
+	// group/repo, the same shape docker push requires: a one-word repository named like a group would
+	// share the group's folder, and deleting it would delete every repository in that group.
+	if !registry.ValidateRepoName(req.Name) || !strings.Contains(req.Name, "/") {
+		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
 		return
 	}
 
@@ -257,23 +284,47 @@ func (h *APIHandler) DeleteRepositoryHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Parse URL: /api/repositories/{repo}
+	// Parse URL: /api/repositories/{repo}. r.URL.Path is already percent-decoded (the client's
+	// encodeURIComponent("group/repo") arrives as "group/repo"); decoding it a second time is what let
+	// "%252e%252e" become ".." and turn this into a recursive delete of the whole storage root.
 	repo := strings.TrimPrefix(r.URL.Path, "/api/repositories/")
 	if repo == "" {
 		http.Error(w, "Repository name required", http.StatusBadRequest)
 		return
 	}
-	
-	// URL decode the repository name
-	decodedRepo, err := url.QueryUnescape(repo)
-	if err != nil {
-		http.Error(w, "Invalid repository name encoding", http.StatusBadRequest)
+	if !registry.ValidateRepoName(repo) {
+		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
 		return
 	}
-	repo = decodedRepo
+	// Only a repository the database knows can be deleted: the remote delete is recursive, so a name
+	// that is not a repository (a group, say) must never reach it.
+	if _, err := h.db.GetRepository(repo); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Repository not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("Failed to look up repository %s: %v", repo, err)
+		http.Error(w, "Failed to delete repository", http.StatusInternalServerError)
+		return
+	}
+	// Older versions let the UI create one-word repositories. Such a name is also a group directory
+	// when a group of that name exists, and the recursive remote delete would take the whole group.
+	oneWord := !strings.Contains(repo, "/")
+	if oneWord {
+		isGroup, err := h.isGroup(repo)
+		if err != nil {
+			log.Printf("Failed to check groups before deleting %s: %v", repo, err)
+			http.Error(w, "Failed to delete repository", http.StatusInternalServerError)
+			return
+		}
+		if isGroup {
+			http.Error(w, "Refusing to delete: a group with this name exists and would be deleted with it", http.StatusConflict)
+			return
+		}
+	}
 
 	// Delete from database
-	err = h.db.DeleteRepository(repo)
+	err := h.db.DeleteRepository(repo)
 	if err != nil {
 		log.Printf("Failed to delete repository %s: %v", repo, err)
 		http.Error(w, "Failed to delete repository", http.StatusInternalServerError)
@@ -285,8 +336,17 @@ func (h *APIHandler) DeleteRepositoryHandler(w http.ResponseWriter, r *http.Requ
 	// copy cannot keep the image pullable.
 	registry.PurgeRepo(repo)
 
-	// Delete repository folder structure from SFTP
-	err = h.sftpDriver.DeleteRepositoryFolder(context.TODO(), repo)
+	// Delete repository folder structure from SFTP. A one-word repository's folder is also where a group
+	// of that name would live, so only its own blobs/ and manifests/ are removed, never the folder.
+	if oneWord {
+		for _, sub := range []string{"/blobs", "/manifests"} {
+			if err = h.sftpDriver.DeleteRepositoryFolder(context.TODO(), repo+sub); err != nil {
+				break
+			}
+		}
+	} else {
+		err = h.sftpDriver.DeleteRepositoryFolder(context.TODO(), repo)
+	}
 	if err != nil {
 		log.Printf("Failed to delete repository folder in SFTP: %v", err)
 		// Don't fail the request, just log the error
@@ -321,15 +381,14 @@ func (h *APIHandler) DeleteTagHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	repo, err1 := url.QueryUnescape(parts[0])
-	if err1 != nil {
-		http.Error(w, "Invalid repository name encoding", http.StatusBadRequest)
+	// Already percent-decoded once by net/http; see DeleteRepositoryHandler.
+	repo, tag := parts[0], parts[1]
+	if !registry.ValidateRepoName(repo) {
+		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
 		return
 	}
-	
-	tag, err2 := url.QueryUnescape(parts[1])
-	if err2 != nil {
-		http.Error(w, "Invalid tag name encoding", http.StatusBadRequest)
+	if !registry.ValidateTag(tag) {
+		http.Error(w, "Invalid tag name", http.StatusBadRequest)
 		return
 	}
 
@@ -396,9 +455,10 @@ func (h *APIHandler) CreateGroupHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Validate group name format (no slashes allowed)
-	if strings.Contains(req.Name, "/") {
-		http.Error(w, "Group name cannot contain forward slashes", http.StatusBadRequest)
+	// Validate group name format: one name segment (no slashes, no "..", no leading separator), since
+	// it becomes an SFTP directory name.
+	if !registry.ValidateGroupName(req.Name) {
+		http.Error(w, "Invalid group name: use letters, digits, '.', '_' or '-', starting with a letter or digit, no slashes", http.StatusBadRequest)
 		return
 	}
 
@@ -462,12 +522,10 @@ func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *htt
 
 	// Extract group name from path: /api/groups/{groupName}/repositories
 	path := strings.TrimPrefix(r.URL.Path, "/api/groups/")
-	groupName := strings.TrimSuffix(path, "/repositories")
-	
-	// URL decode the group name
-	decodedGroup, err := url.QueryUnescape(groupName)
-	if err != nil {
-		decodedGroup = groupName
+	decodedGroup := strings.TrimSuffix(path, "/repositories") // already percent-decoded by net/http
+	if !registry.ValidateGroupName(decodedGroup) {
+		http.Error(w, "Invalid group name", http.StatusBadRequest)
+		return
 	}
 
 	repositories, err := h.db.GetRepositoriesByGroup(decodedGroup)
@@ -541,16 +599,13 @@ func (h *APIHandler) GetTagsByRepositoryHandler(w http.ResponseWriter, r *http.R
 	groupName := parts[0]
 	repoNameOnly := parts[1]
 
-	// URL decode
-	decodedGroup, err := url.QueryUnescape(groupName)
-	if err != nil {
-		decodedGroup = groupName
-	}
-	decodedRepo, err := url.QueryUnescape(repoNameOnly)
-	if err != nil {
-		decodedRepo = repoNameOnly
-	}
+	// Already percent-decoded by net/http.
+	decodedGroup, decodedRepo := groupName, repoNameOnly
 	fullRepoName := decodedGroup + "/" + decodedRepo
+	if !registry.ValidateGroupName(decodedGroup) || !registry.ValidateRepoName(fullRepoName) {
+		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
+		return
+	}
 
 	images, err := h.db.GetImagesByRepository(fullRepoName)
 	if err != nil {

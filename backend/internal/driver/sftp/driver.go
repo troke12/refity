@@ -900,7 +900,22 @@ func (d *PoolStorageDriver) PutContent(ctx context.Context, path string, content
 	return nil
 }
 
+// registrySubdir returns "registry/<name>" after checking that it names a directory strictly inside
+// registry/. Callers validate names already; this is the last line before a recursive delete or a
+// directory creation on the remote, so a name such as ".." that slipped through a caller can never
+// reach the storage root.
+func registrySubdir(name string) (string, error) {
+	dir := pathpkg.Clean("registry/" + name)
+	if name == "" || !strings.HasPrefix(dir, "registry/") || strings.Contains(name, "\x00") {
+		return "", fmt.Errorf("refusing unsafe registry path %q", name)
+	}
+	return dir, nil
+}
+
 func (d *PoolStorageDriver) CreateRepositoryFolder(ctx context.Context, repoName string) error {
+	if _, err := registrySubdir(repoName); err != nil {
+		return err
+	}
 	return retrySFTPOperation(fmt.Sprintf("CreateRepositoryFolder(%s)", repoName), 5, func() error {
 		client := d.Pool.getClientCtx(ctx)
 		if client == nil {
@@ -921,6 +936,9 @@ func (d *PoolStorageDriver) CreateRepositoryFolder(ctx context.Context, repoName
 }
 
 func (d *PoolStorageDriver) CreateGroupFolder(ctx context.Context, groupName string) error {
+	if _, err := registrySubdir(groupName); err != nil {
+		return err
+	}
 	return retrySFTPOperation(fmt.Sprintf("CreateGroupFolder(%s)", groupName), 5, func() error {
 		client := d.Pool.getClientCtx(ctx)
 		if client == nil {
@@ -935,8 +953,12 @@ func (d *PoolStorageDriver) CreateGroupFolder(ctx context.Context, groupName str
 // a high-latency link), so it runs inside the long-operation budget like uploads and downloads: it can
 // never take the last connection away from HEADs and manifest reads.
 func (d *PoolStorageDriver) DeleteRepositoryFolder(ctx context.Context, repoName string) error {
+	dir, err := registrySubdir(repoName)
+	if err != nil {
+		return err
+	}
 	return d.withBulkClient(ctx, func(c *sftp.Client) error {
-		return deleteDirRecursiveWithClient(c, "registry/"+repoName)
+		return deleteDirRecursiveWithClient(c, dir)
 	})
 }
 
@@ -1671,7 +1693,10 @@ func (d *Driver) Walk(ctx context.Context, path string, f WalkFn, options ...fun
 }
 
 func (d *Driver) CreateRepositoryFolder(ctx context.Context, repoName string) error {
-	repoPath := "registry/" + repoName
+	repoPath, err := registrySubdir(repoName)
+	if err != nil {
+		return err
+	}
 	if err := d.createDirRecursive(repoPath); err != nil {
 		return fmt.Errorf("create repo folder: %w", err)
 	}
@@ -1684,11 +1709,19 @@ func (d *Driver) CreateRepositoryFolder(ctx context.Context, repoName string) er
 }
 
 func (d *Driver) CreateGroupFolder(ctx context.Context, groupName string) error {
-	return d.createDirRecursive("registry/" + groupName)
+	dir, err := registrySubdir(groupName)
+	if err != nil {
+		return err
+	}
+	return d.createDirRecursive(dir)
 }
 
 func (d *Driver) DeleteRepositoryFolder(ctx context.Context, repoName string) error {
-	return d.deleteDirRecursive("registry/" + repoName)
+	dir, err := registrySubdir(repoName)
+	if err != nil {
+		return err
+	}
+	return d.deleteDirRecursive(dir)
 }
 
 func (d *Driver) walkRecursive(path string, fn WalkFn) error {

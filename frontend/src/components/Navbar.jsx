@@ -24,7 +24,11 @@ function Navbar({ onRefresh, isRefreshing, title }) {
   const handleLogout = async () => {
     if (window.confirm('Are you sure you want to logout?')) {
       const { authAPI } = await import('../services/api');
-      await authAPI.logout();
+      try {
+        await authAPI.logout();
+      } catch {
+        // The local token is already gone; an expired token makes the server call fail harmlessly.
+      }
       navigate('/login');
     }
   };

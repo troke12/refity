@@ -4,53 +4,18 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"strings"
-	"sync"
 	"time"
 	"refity/backend/internal/auth"
 	"refity/backend/internal/database"
+	"refity/backend/internal/netutil"
+	"refity/backend/internal/ratelimit"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
-// loginRateLimiter tracks failed login attempts per IP.
-type loginRateLimiter struct {
-	mu       sync.Mutex
-	attempts map[string][]time.Time
-}
-
-var rateLimiter = &loginRateLimiter{attempts: make(map[string][]time.Time)}
-
-// allow returns true if the IP has fewer than maxAttempts in the given window.
-func (rl *loginRateLimiter) allow(ip string, maxAttempts int, window time.Duration) bool {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-	now := time.Now()
-	cutoff := now.Add(-window)
-	valid := rl.attempts[ip][:0]
-	for _, t := range rl.attempts[ip] {
-		if t.After(cutoff) {
-			valid = append(valid, t)
-		}
-	}
-	rl.attempts[ip] = valid
-	return len(valid) < maxAttempts
-}
-
-func (rl *loginRateLimiter) record(ip string) {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-	rl.attempts[ip] = append(rl.attempts[ip], time.Now())
-}
-
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.Split(xff, ",")[0]
-	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return xri
-	}
-	return strings.Split(r.RemoteAddr, ":")[0]
-}
+// loginLimiter counts failed web UI logins per client address (see netutil.ClientIP for how the
+// address is resolved behind proxies).
+var loginLimiter = loginLimiterFresh()
 
 type AuthHandler struct {
 	db *database.Database
@@ -66,8 +31,8 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
-	if !rateLimiter.allow(ip, 10, 5*time.Minute) {
+	ip := netutil.ClientIP(r)
+	if !loginLimiter.Allow(ip) {
 		log.Printf("Login rate limited for IP: %s", ip)
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Retry-After", "60")
@@ -88,23 +53,15 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get user from database
+	// An unknown user and a wrong password take the same time and get the same answer.
 	user, err := h.db.GetUserByUsername(req.Username)
-	if err != nil {
-		rateLimiter.record(ip)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"message": "Invalid username or password",
-		})
-		return
+	found := err == nil
+	hash := ""
+	if found {
+		hash = user.PasswordHash
 	}
-
-	// Verify password
-	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password))
-	if err != nil {
-		rateLimiter.record(ip)
+	if !auth.CheckPassword(hash, found, req.Password) {
+		loginLimiter.Record(ip)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -115,7 +72,7 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate JWT token
-	token, err := auth.GenerateToken(user.ID, user.Username, user.Role)
+	token, err := auth.GenerateToken(user.ID, user.Username, user.Role, user.TokenVersion)
 	if err != nil {
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
@@ -134,9 +91,17 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// LogoutHandler revokes the caller's tokens (all of them: tokens are not tracked individually, so
+// logging out ends every session of that user). Routed behind JWTMiddleware.
 func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	userID, _, _ := auth.GetUserFromRequest(r)
+	if err := h.db.RevokeTokens(userID); err != nil {
+		log.Printf("Logout: revoke tokens for user %d: %v", userID, err)
+		http.Error(w, "Failed to log out", http.StatusInternalServerError)
 		return
 	}
 
@@ -178,12 +143,12 @@ func (h *AuthHandler) ChangePasswordHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if len(req.NewPassword) < 6 {
+	if err := auth.ValidateNewPassword(req.NewPassword); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
-			"message": "New password must be at least 6 characters",
+			"message": "New " + err.Error(),
 		})
 		return
 	}
@@ -195,7 +160,7 @@ func (h *AuthHandler) ChangePasswordHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.CurrentPassword)); err != nil {
+	if !auth.CheckPassword(user.PasswordHash, true, req.CurrentPassword) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -210,8 +175,20 @@ func (h *AuthHandler) ChangePasswordHandler(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
 		return
 	}
+	// Updating the password also revokes every existing token (including the caller's), so a stolen
+	// token stops working once the password is changed. The caller gets a fresh token to stay logged in.
 	if err := h.db.UpdateUserPassword(userID, string(hashed)); err != nil {
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
+		return
+	}
+	updated, err := h.db.GetUserByID(userID)
+	if err != nil {
+		http.Error(w, "Password updated; log in again", http.StatusInternalServerError)
+		return
+	}
+	token, err := auth.GenerateToken(updated.ID, updated.Username, updated.Role, updated.TokenVersion)
+	if err != nil {
+		http.Error(w, "Password updated; log in again", http.StatusInternalServerError)
 		return
 	}
 
@@ -219,6 +196,10 @@ func (h *AuthHandler) ChangePasswordHandler(w http.ResponseWriter, r *http.Reque
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Password updated successfully",
+		"token":   token,
 	})
 }
 
+
+// loginLimiterFresh returns a new limiter with the production settings (tests reset state with it).
+func loginLimiterFresh() *ratelimit.Limiter { return ratelimit.New(10, 5*time.Minute) }

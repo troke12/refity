@@ -17,6 +17,7 @@ import (
 	"refity/backend/internal/database"
 	"refity/backend/internal/driver/local"
 	"refity/backend/internal/driver/sftp"
+	"refity/backend/internal/netutil"
 	"refity/backend/internal/registry"
 )
 
@@ -55,7 +56,11 @@ func main() {
 	if cfg.FTPHost == "" || cfg.FTPUsername == "" || cfg.FTPPassword == "" {
 		log.Fatal("FTP config must be set in environment variables")
 	}
-	auth.InitSecret(cfg.JWTSecret)
+	if _, set := os.LookupEnv("TRUSTED_PROXIES"); set {
+		if err := netutil.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+			log.Fatalf("Invalid trusted proxy list: %v", err)
+		}
+	}
 
 	sftpPort := cfg.FTPPort
 	if sftpPort == "" {
@@ -96,6 +101,15 @@ func main() {
 		cfg.ReadCacheDir = filepath.Join(dataDir, "cache")
 	}
 	cfg.DataDir = dataDir
+	if cfg.JWTSecret == "" {
+		secret, err := config.LoadOrCreateSecret(dataDir)
+		if err != nil {
+			log.Fatalf("JWT_SECRET is not set and no secret could be kept in %s: %v", dataDir, err)
+		}
+		cfg.JWTSecret = secret
+		log.Printf("JWT_SECRET not set: using the generated secret in %s/%s", dataDir, config.JWTSecretFile)
+	}
+	auth.InitSecret(cfg.JWTSecret)
 	dbPath := dataDir + "/refity.db"
 	db, err := database.NewDatabase(dbPath)
 	if err != nil {
@@ -103,6 +117,15 @@ func main() {
 	}
 	defer db.Close()
 	log.Println("Database initialized successfully")
+	// Every web UI token is re-checked against the database, so a revoked token (logout, password
+	// change) or a changed role takes effect immediately instead of when the token expires.
+	auth.SetUserLookup(func(id int64) (auth.CurrentUser, error) {
+		u, err := db.GetUserByID(id)
+		if err != nil {
+			return auth.CurrentUser{}, err
+		}
+		return auth.CurrentUser{ID: u.ID, Username: u.Username, Role: u.Role, TokenVersion: u.TokenVersion}, nil
+	})
 
 	apiRouter := api.NewAPIRouter(regDriver, db, cfg)
 	regRouter := registry.NewRouterWithDeps(localDriver, regDriver, cfg, db, apiRouter.InvalidateDashboardCache)

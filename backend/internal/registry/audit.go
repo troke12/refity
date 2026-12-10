@@ -115,8 +115,9 @@ func isRepoBlobsDir(entries []string, child string) bool {
 // safeAuditRepo reports whether repo can be used as the root of an audit walk. It is turned into a path
 // the walk lists and deletes from, so what matters is that it stays inside registry/.
 //
-// This is deliberately looser than validateRepoName: CreateRepositoryHandler accepts any non-empty name,
-// so a repository can legitimately be deeper than "group/repo" and the audit must still reach it. What
+// This is deliberately looser than validateRepoName: older versions' CreateRepositoryHandler accepted
+// any non-empty name, so a repository can legitimately be deeper than "group/repo" and the audit must
+// still reach it. What
 // it rejects is what would escape: "..", an empty segment, and anything outside the name character set.
 func safeAuditRepo(repo string) bool {
 	if repo == "" {

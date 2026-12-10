@@ -15,9 +15,16 @@ server {
     # Security headers
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
+    # The legacy XSS auditor is disabled (its filtering could itself be abused); the CSP below replaces it.
+    add_header X-XSS-Protection "0" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # The UI keeps its session token in localStorage, so script injection is the main way to steal it.
+    # Only same-origin scripts run; Bootstrap CSS and icon fonts come from jsDelivr (pinned with SRI
+    # in index.html). If the UI talks to an API on another origin (VITE_API_URL), add it to connect-src.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    # Browsers honour this only on HTTPS responses (from the TLS-terminating proxy in front of this one).
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Hide server version
     server_tokens off;
