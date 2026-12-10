@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API reference – Refity Docs</title>
+  <meta name="description" content="The Docker Registry API v2 and the REST API used by the web UI." />
+  <meta name="keywords" content="Refity documentation, Docker registry setup, SFTP registry config, Refity API, Refity install" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://troke.id/refity/docs/api.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://troke.id/refity/docs/api.html" />
+  <meta property="og:title" content="API reference – Refity Docs" />
+  <meta property="og:description" content="The Docker Registry API v2 and the REST API used by the web UI." />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="API reference – Refity Docs" />
+  <meta name="twitter:description" content="The Docker Registry API v2 and the REST API used by the web UI." />
+  <base href="/refity/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%2312284d'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfcfe'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%230b5cd5'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#e7ecf3" />
+  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=4" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Refity","item":"https://troke.id/refity/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://troke.id/refity/docs.html"},{"@type":"ListItem","position":3,"name":"API reference","item":"https://troke.id/refity/docs/api.html"}]}
+  </script>
+</head>
+<body class="is-docs">
+  <a class="skip" href="docs/api.html#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="compare.html">Why SFTP</a>
+        <a href="features.html">Features</a>
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      </nav>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav class="nav-mobile" id="navMobile" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="compare.html">Why SFTP</a>
+      <a href="features.html">Features</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+      <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </nav>
+    <div class="rail" aria-hidden="true"></div>
+  </header>
+  <main id="main" class="docs-page">
+    <div class="docs-shell">
+      <aside class="docs-side" id="docsSide" aria-label="Documentation">
+        <div class="docs-search">
+          <label class="sr-only" for="docsSearch">Search the docs</label>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="docsSearch" type="search" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-controls="docsResults" aria-autocomplete="list" />
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <ul class="docs-results" id="docsResults" role="listbox" hidden></ul>
+        <nav class="docs-nav" aria-label="Sections">
+        <div class="side-group">
+          <p class="side-title">Getting started</p>
+          <ul>
+            <li><a href="docs.html">Introduction</a></li>
+            <li><a href="docs/quick-start.html">Quick start</a></li>
+            <li><a href="docs/installation.html">Installation</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Configure &amp; deploy</p>
+          <ul>
+            <li><a href="docs/configuration.html">Configuration</a></li>
+            <li><a href="docs/production.html">Production deployment</a></li>
+            <li><a href="docs/upgrading.html">Upgrading</a></li>
+            <li><a href="docs/backup.html">Backup &amp; restore</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Using Refity</p>
+          <ul>
+            <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/architecture.html">Architecture</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Reference</p>
+          <ul>
+            <li><a href="docs/api.html" aria-current="page" class="active">API reference</a></li>
+            <li><a href="docs/security.html">Security</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Help</p>
+          <ul>
+            <li><a href="docs/troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="docs/faq.html">FAQ</a></li>
+          </ul>
+        </div>
+        </nav>
+      </aside>
+
+      <div class="docs-main">
+        <button class="docs-menu" id="docsMenu" type="button" aria-expanded="false" aria-controls="docsSide"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg><span>Menu</span><span class="docs-menu-cur">Reference &rsaquo; API reference</span></button>
+        <article class="docs-article">
+          <header class="docs-header">
+            <p class="crumbs"><a href="docs.html">Docs</a><span aria-hidden="true">/</span><span>Reference</span></p>
+            <h1>API reference</h1>
+            <p class="docs-lead">The Docker Registry API v2 and the REST API used by the web UI.</p>
+          </header>
+      <h3 id="api-docker-registry-api-v2"><a class="anchor" href="docs/api.html#api-docker-registry-api-v2" aria-label="Link to this section">#</a>Docker Registry API v2</h3>
+      <p>Refity implements the standard <a href="https://docs.docker.com/registry/spec/api/" target="_blank" rel="noopener">Docker Registry HTTP API v2</a> under <code>/v2/</code>. All <code>docker push</code> and <code>docker pull</code> operations use this API. It uses HTTP Basic authentication with Refity accounts (<code>docker login</code>): any account can pull; push and delete require <code>admin</code> and otherwise return <code>403 DENIED</code>. Manifests are limited to 4 MiB. The web UI uses the separate REST API with JWT.</p>
+      <h3 id="api-rest-api-web-ui"><a class="anchor" href="docs/api.html#api-rest-api-web-ui" aria-label="Link to this section">#</a>REST API (web UI)</h3>
+      <p>All REST endpoints are under <code>/api/</code> and require a valid JWT in the <code>Authorization: Bearer &lt;token&gt;</code> header (except login).</p>
+      <ul>
+        <li><code>POST /api/auth/login</code> — Body: <code>{"username":"admin","password":"..."}</code>. Returns <code>{"token":"..."}</code>. Rate-limited per client IP.</li>
+        <li><code>POST /api/auth/logout</code> — Revokes every token of the current user (requires JWT).</li>
+        <li><code>GET /api/auth/me</code> — Current user (requires JWT).</li>
+        <li><code>PUT /api/auth/password</code> — Body: <code>{"current_password":"...","new_password":"..."}</code> (requires JWT). New password: 12–72 bytes. Returns a new <code>token</code>; older tokens stop working.</li>
+        <li><code>GET /api/dashboard</code> — Dashboard data (groups, total images, total size; optional FTP usage if enabled).</li>
+        <li><code>GET /api/groups</code> — List groups.</li>
+        <li><code>POST /api/groups</code> — Body: <code>{"name":"myteam"}</code>. Create group (admin).</li>
+        <li><code>GET /api/groups/:group/repositories</code> — List repositories in a group (with tags).</li>
+        <li><code>GET /api/groups/:group/repositories/:repo/tags</code> — List tags for a repository.</li>
+        <li><code>DELETE /api/repositories/:name</code> — Delete a repository (admin; name is <code>group/repo</code>, URL-encoded as <code>group%2Frepo</code>). Unknown names return <code>404</code>, invalid names <code>400</code>.</li>
+        <li><code>DELETE /api/repositories/:name/tags/:tag</code> — Delete a tag (admin).</li>
+        <li><code>GET /api/ftp/usage</code> — Hetzner Storage Box usage (only when <code>FTP_USAGE_ENABLED=true</code>).</li>
+      </ul>
+      <p>Example: login and get dashboard:</p>
+      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash"># Login
+TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"username\":\"admin\",\"password\":\"$REFITY_PASSWORD\"}" | jq -r '.token')
+
+# Get dashboard
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/dashboard</code></pre></div>
+          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/architecture.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Architecture</span></a><a class="pager-next" href="docs/security.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Security</span></a></nav>
+          <footer class="docs-foot">
+            <a href="https://github.com/troke12/refity/edit/gh-pages/docs/api.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
+            <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
+            <span class="ver">Refity v1.3.0</span>
+          </footer>
+        </article>
+      </div>
+
+      <aside class="docs-otp" aria-label="On this page">
+        <p class="side-title">On this page</p>
+        <ul class="otp-list"><li class="lvl3"><a href="docs/api.html#api-docker-registry-api-v2">Docker Registry API v2</a></li><li class="lvl3"><a href="docs/api.html#api-rest-api-web-ui">REST API (web UI)</a></li></ul>
+      </aside>
+    </div>
+  </main>
+  <div class="rail" aria-hidden="true"></div>
+  <footer class="site-footer">
+    <div class="wrap bar">
+      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="compare.html">Why SFTP</a>
+        <a href="features.html">Features</a>
+        <a href="docs.html">Docs</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
+    </div>
+  </footer>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+  <script src="script.js?v=4"></script>
+</body>
+</html>
