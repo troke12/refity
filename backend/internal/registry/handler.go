@@ -11,8 +11,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -232,7 +234,7 @@ func RegistryHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	// /_catalog
 	if path == "_catalog" && r.Method == http.MethodGet {
-		handleCatalog(w)
+		handleCatalog(w, r)
 		return
 	}
 	// /<name>/tags/list
@@ -799,41 +801,83 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 	}
 }
 
-func handleCatalog(w http.ResponseWriter) {
-	entries, err := sftpDriver.List(context.TODO(), "registry")
-	// Names that so far exist only in the upload spool (pushed, not yet on SFTP).
-	var pending []string
-	if sp := blobSpool(); sp != nil {
-		for _, job := range sp.Pending("registry/") {
-			if top, _, ok := strings.Cut(strings.TrimPrefix(job.Remote, "registry/"), "/"); ok && top != "" {
-				pending = append(pending, top)
-			}
+// handleCatalog lists full repository names (group/repo) in order. ?n= limits the page and ?last= continues
+// after a name, as the distribution spec describes.
+func handleCatalog(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := 0
+	if v := q.Get("n"); v != "" {
+		var err error
+		if limit, err = strconv.Atoi(v); err != nil || limit < 0 {
+			registryError(w, "PAGINATION_NUMBER_INVALID", "n must be a number, 0 or more", http.StatusBadRequest)
+			return
 		}
 	}
-	if err != nil && len(pending) == 0 {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("Failed to list repositories"))
+	names, err := repositoryNames(r.Context())
+	if err != nil {
+		storageUnavailable(w, r, err)
 		return
 	}
+	last := q.Get("last")
 	repos := []string{}
-	seen := map[string]bool{}
-	for _, e := range append(entries, pending...) {
-		if !seen[e] {
-			seen[e] = true
-			repos = append(repos, e)
+	for _, n := range names {
+		if n > last {
+			repos = append(repos, n)
+		}
+	}
+	if q.Has("n") && len(repos) > limit {
+		repos = repos[:limit]
+		if limit > 0 {
+			next := url.Values{"n": {strconv.Itoa(limit)}, "last": {repos[limit-1]}}
+			w.Header().Set("Link", "</v2/_catalog?"+next.Encode()+`>; rel="next"`)
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(`{"repositories":` + toJSONString(repos) + `}`))
+	_ = json.NewEncoder(w).Encode(map[string]any{"repositories": repos})
+}
+
+// repositoryNames returns the sorted names of all repositories, including those pushed moments ago.
+func repositoryNames(ctx context.Context) ([]string, error) {
+	seen := map[string]bool{}
+	if sp := blobSpool(); sp != nil {
+		for _, job := range sp.Pending("registry/") {
+			seen[repoOf(job.Remote)] = true
+		}
+	}
+	if db != nil {
+		repos, err := db.GetRepositories()
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range repos {
+			seen[n] = true
+		}
+	} else {
+		groups, err := sftpDriver.List(ctx, "registry")
+		if err != nil && !isNotFound(err) && len(seen) == 0 {
+			return nil, err
+		}
+		for _, g := range groups {
+			repos, err := sftpDriver.List(ctx, "registry/"+g)
+			if err != nil {
+				continue
+			}
+			for _, n := range repos {
+				seen[g+"/"+n] = true
+			}
+		}
+	}
+	names := []string{}
+	for n := range seen {
+		if validateRepoName(n) {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	return names, nil
 }
 
 // Helper untuk konversi slice ke JSON string
-func toJSONString(v interface{}) string {
-	b, _ := json.Marshal(v)
-	return string(b)
-}
-
 func commitBlobUpload(w http.ResponseWriter, r *http.Request, path string) {
 	parts := strings.SplitN(path, "/blobs/uploads/", 2)
 	if len(parts) != 2 {
@@ -1085,6 +1129,7 @@ func handleTagsList(w http.ResponseWriter, path string) {
 		seen[e] = true
 		tags = append(tags, e)
 	}
+	sort.Strings(tags)
 	resp := map[string]interface{}{
 		"name": repo,
 		"tags": tags,

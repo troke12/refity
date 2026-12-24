@@ -731,6 +731,9 @@ func (p *DriverPool) settleProbe(c *sftp.Client, probe <-chan error) {
 	p.park(c)
 }
 
+// Unavailable reports that no connection to the storage is up, for status displays.
+func (p *DriverPool) Unavailable() bool { return p.alive.Load() == 0 }
+
 // unavailableNow reports that waiting for a client is pointless: no connection is alive and either the
 // auth breaker is holding all dials back, or the latest dial failed moments ago (network outage).
 func (p *DriverPool) unavailableNow() bool {

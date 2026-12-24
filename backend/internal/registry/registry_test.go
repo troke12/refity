@@ -290,7 +290,7 @@ func TestAsyncPushThenImmediatePull(t *testing.T) {
 		t.Fatalf("tags/list should show the spooled tag: %s", body)
 	}
 	resp = e.do(http.MethodGet, "/v2/_catalog", nil, nil)
-	if body := string(readAll(t, resp)); !strings.Contains(body, `"grp"`) {
+	if body := string(readAll(t, resp)); !strings.Contains(body, `"`+repo+`"`) {
 		t.Fatalf("catalog should show the spooled repo: %s", body)
 	}
 	if _, err := os.Stat(e.remoteBlob(repo, layerDigest)); !os.IsNotExist(err) {

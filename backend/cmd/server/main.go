@@ -139,6 +139,8 @@ func main() {
 		regRouter.ServeHTTP(w, r)
 	})
 
+	mainRouter.HandleFunc("/healthz", healthHandler(db.Ping, regPool.Unavailable))
+
 	// API routes (web UI API)
 	mainRouter.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		apiRouter.ServeHTTP(w, r)

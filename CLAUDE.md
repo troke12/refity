@@ -63,7 +63,7 @@ Restarts are survivable without SFTP: the process always starts, even when no lo
 
 Startup log: the backend logs either `Server supports posix-rename@openssh.com: uploads replace files atomically` or `Server lacks posix-rename@openssh.com: uploads use remove+rename after the new temp file is verified (old version stays until then)`. In the second case a tag manifest is briefly absent between the remove and the rename (never partial).
 
-Container shutdown: on SIGTERM the server drains HTTP requests for up to 30 s, then stops the upload workers (pending jobs stay on disk and resume on the next start). Docker's default grace period is 10 s, so set `stop_grace_period: 45s` on the backend service, otherwise in-flight pushes are killed mid-drain.
+Container shutdown: on SIGTERM the server drains HTTP requests for up to 30 s, then stops the upload workers (pending jobs stay on disk and resume on the next start). Docker's default grace period is 10 s, so `docker-compose.yml` sets `stop_grace_period: 45s` on the backend service; keep that in other deployments, otherwise in-flight pushes are killed mid-drain.
 
 Sync mode caveat: with `SFTP_SYNC_UPLOAD=true` the request body is staged locally first and uploaded after the digest check (the old direct body-to-SFTP stream could not be retried on another connection). The final PUT therefore waits for the whole remote upload with no bytes flowing to the client, which can exceed an upstream proxy's response timeout (e.g. Cloudflare's 100 s) for large layers. Prefer the default async mode behind such proxies.
 
@@ -138,4 +138,6 @@ React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/serv
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/docker-publish.yml`) builds and pushes `troke12/refity-backend` and `troke12/refity-frontend` to Docker Hub on `v*` tags.
+`GET /healthz` (no login, also proxied by nginx, used by the image's `HEALTHCHECK`) is 503 only when the database fails; an unreachable Storage Box is reported as `storage: unavailable` with 200, because the service still works from spool and cache. That field can lag up to 5 minutes (the pool's keepalive) when nothing uses the storage.
+
+`.github/workflows/test.yml` runs vet, tests and the frontend build on pull requests and `master`, and before every release. GitHub Actions (`.github/workflows/docker-publish.yml`) builds and pushes `troke12/refity-backend` and `troke12/refity-frontend` to Docker Hub on `v*` tags.

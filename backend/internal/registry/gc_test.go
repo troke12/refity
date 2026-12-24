@@ -393,3 +393,22 @@ func TestGCHandler(t *testing.T) {
 		t.Fatalf("second run at the same time: %d, want 409", code)
 	}
 }
+
+// After its last image is deleted a repository consists of nothing but layers to collect.
+func TestGCVisitsRepositoriesWithoutTags(t *testing.T) {
+	e, d := newGCEnv(t, envOpts{})
+	im := e.pushImage(gcRepo, "v1")
+	e.waitDrained(10 * time.Second)
+	if _, err := DeleteArtifact(context.Background(), d, gcRepo, im.digest); err != nil {
+		t.Fatal(err)
+	}
+	e.age(gcRepo)
+	if err := StartGC(d, GCOptions{Remove: true}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the run to finish", func() bool { return !CurrentGC().Running })
+	if st := CurrentGC(); st.RemovedBlobs != 2 || st.Failed != 0 {
+		t.Fatalf("%+v", st)
+	}
+	e.wantStored("deleted image", im, false)
+}

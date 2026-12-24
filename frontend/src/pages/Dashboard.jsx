@@ -110,7 +110,7 @@ function Dashboard() {
             <div className={`col-12 col-sm-6 ${ftpUsageEnabled ? 'col-lg-3' : 'col-md-4'}`}>
               <StatCard
                 icon="bi-hdd"
-                label="Total Size"
+                label="Size of all tags"
                 value={formatBytes(data?.total_size || 0)}
                 gradient="warning"
               />

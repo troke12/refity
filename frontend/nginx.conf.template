@@ -40,6 +40,14 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # Health of the backend, for uptime monitors
+    location = /healthz {
+        proxy_pass ${BACKEND_UPSTREAM};
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 5s;
+        access_log off;
+    }
+
     # API proxy to backend service (set BACKEND_UPSTREAM at runtime)
     location /api {
         proxy_pass ${BACKEND_UPSTREAM};

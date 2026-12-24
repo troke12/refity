@@ -317,3 +317,28 @@ func TestSyncTags(t *testing.T) {
 		t.Fatalf("traversal: %d", rec.Code)
 	}
 }
+
+func TestCatalogListsFullNames(t *testing.T) {
+	e, d := newDeleteEnv(t, envOpts{})
+	for _, r := range []string{"b/two", "a/one", "b/three"} {
+		if _, err := d.CreateRepository(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(query string) (int, string, string) {
+		resp := e.do(http.MethodGet, "/v2/_catalog"+query, nil, nil)
+		return resp.StatusCode, strings.TrimSpace(string(readAll(t, resp))), resp.Header.Get("Link")
+	}
+	if code, body, link := get(""); code != 200 || body != `{"repositories":["a/one","b/three","b/two"]}` || link != "" {
+		t.Fatalf("%d %s %q", code, body, link)
+	}
+	if _, body, link := get("?n=2"); body != `{"repositories":["a/one","b/three"]}` || link != `</v2/_catalog?last=b%2Fthree&n=2>; rel="next"` {
+		t.Fatalf("first page: %s %q", body, link)
+	}
+	if _, body, link := get("?n=2&last=b%2Fthree"); body != `{"repositories":["b/two"]}` || link != "" {
+		t.Fatalf("last page: %s %q", body, link)
+	}
+	if code, _, _ := get("?n=x"); code != http.StatusBadRequest {
+		t.Fatalf("n=x: %d", code)
+	}
+}

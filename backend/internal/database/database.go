@@ -317,6 +317,12 @@ func (d *Database) Close() error {
 }
 
 // User operations
+// Ping checks that the database answers a query.
+func (d *Database) Ping() error {
+	var n int
+	return d.db.QueryRow(`SELECT COUNT(*) FROM settings`).Scan(&n)
+}
+
 func (d *Database) GetUserByUsername(username string) (*User, error) {
 	var user User
 	err := d.db.QueryRow(`
@@ -766,8 +772,10 @@ func (d *Database) GetAllRepositories() ([]*Repository, error) {
 	return repositories, nil
 }
 
+// GetRepositories returns the names of all repositories, also those whose last tag is gone: their layers
+// are still stored and have to be found by the garbage collection.
 func (d *Database) GetRepositories() ([]string, error) {
-	rows, err := d.db.Query(`SELECT DISTINCT name FROM images ORDER BY name`)
+	rows, err := d.db.Query(`SELECT name FROM images UNION SELECT name FROM repositories ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
