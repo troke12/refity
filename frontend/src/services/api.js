@@ -30,7 +30,8 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // A failed sign-in is also a 401: reloading would throw away the message the form is about to show.
+    if (error.response?.status === 401 && error.config?.url !== '/api/auth/login') {
       localStorage.removeItem('token');
       window.location.href = '/login';
     }

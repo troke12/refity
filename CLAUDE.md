@@ -90,7 +90,7 @@ Garbage collection (`internal/registry/gc.go`): `POST /api/maintenance/gc` (admi
 - Objects newer than `gcMinAge` (24 h), or that a client pushed, pulled, asked about (HEAD) or referenced within that time, are kept. That covers docker skipping the upload of a layer it was told exists. New code that tells a client a blob exists must call `touchObject` before checking.
 - `sweepObject` marks an object before looking at the note, `touchObject` notes before looking at the mark. Keep that order. A manifest PUT whose layer was collected anyway is refused with `MANIFEST_BLOB_UNKNOWN`.
 
-Tag rules (`internal/registry/tagpolicy.go`): `GET`/`PUT /api/maintenance/tag-policy` (admin), stored in `settings`, edited in the dashboard. Off by default except that `latest` is protected.
+Tag rules (`internal/registry/tagpolicy.go`): `GET`/`PUT /api/maintenance/tag-policy` (admin), stored in `settings`, edited on the Cleanup page. Off by default except that `latest` is protected.
 - `keep_last` is applied inside a garbage collection run (`GCOptions.Policy`, a snapshot taken at the start), so a preview shows the space really freed. Images are ranked by push time; what a tag points at comes from storage, the database only supplies the time. An image is kept, and not counted, when a time is uncertain (tag missing from the database, or its row names another digest). Images pushed within 24 h, protected or immutable tags, excluded repositories and platforms of a kept index stay too.
 - Removal order per image: tags (`removeExpired`), then its digest files. It stops as soon as somebody pushed the image again. 
 - `immutable_tags`: a push with other content and any tag or image delete answer 409; deleting the whole repository is still allowed. If the rules cannot be read, pushes and cleanups fail instead of running without protection.
@@ -107,7 +107,7 @@ SQLite via `mattn/go-sqlite3`. Schema auto-created on startup in `internal/datab
 - Client addresses come from `netutil.ClientIP` (rightmost untrusted `X-Forwarded-For` hop, `TRUSTED_PROXIES`), never from the leftmost header entry.
 
 ### Frontend
-React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/services/api.js` (Axios with JWT interceptor). Styling via Bootstrap 5 CDN. In production, Nginx serves the SPA and proxies `/api/*` and `/v2/*` to the backend (template in `nginx.conf.template`, substituted by `docker-entrypoint.sh`).
+React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/services/api.js` (Axios with JWT interceptor). Styling is one hand-written stylesheet (`src/index.css`, colour tokens for light and dark at the top); fonts and icons are npm packages, and nothing loads from a CDN (the CSP in `nginx.conf.template` forbids it). `public/theme.js` sets the theme before the first paint and is a separate file because the CSP blocks inline scripts. Shared controls are in `src/components/ui.jsx`; use `useFeedback()` (`Feedback.jsx`) for confirmations and messages, not `window.confirm`/`alert`. `DigestMark` draws an image digest as a container stack, so tags of the same image look the same. In production, Nginx serves the SPA and proxies `/api/*` and `/v2/*` to the backend (template in `nginx.conf.template`, substituted by `docker-entrypoint.sh`).
 
 ### Registry protocol details
 - Chunked blob uploads use HMAC-signed state tokens in `Location` headers (no server-side session storage).

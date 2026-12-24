@@ -1,115 +1,79 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { authAPI } from '../services/api';
-import './Login.css';
+import { Button, Notice, PasswordInput } from '../components/ui';
+import ContainerYard from '../components/ContainerYard';
+import Logo from '../components/Logo';
 
 function Login({ onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!username || !password) return;
+  useEffect(() => {
+    document.title = 'Sign in · Refity';
+  }, []);
 
+  const submit = async (e) => {
+    e.preventDefault();
     setIsLoading(true);
     setError('');
-
     try {
       await authAPI.login(username, password);
       onLogin();
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid username or password');
-    } finally {
+      const status = err.response?.status;
+      if (status === 401) setError('Wrong username or password.');
+      else if (status === 429) setError('Too many attempts. Wait a few minutes, then try again.');
+      else setError('The server cannot be reached. Try again in a moment.');
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <div className="login-card">
-        <div className="login-header">
-          <div className="login-icon">
-            <i className="bi bi-shield-lock"></i>
-          </div>
-          <h1 className="login-title">Refity Registry</h1>
-          <p className="login-subtitle">Sign in to access your Docker registry</p>
-        </div>
-
-        {error && (
-          <div className="alert alert-danger d-flex align-items-center mb-3" role="alert">
-            <i className="bi bi-exclamation-triangle-fill me-2"></i>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3">
-            <label htmlFor="username" className="form-label">
-              <i className="bi bi-person me-2"></i>Username
-            </label>
+    <div className="login">
+      <div className="login-scene">
+        <p>Your Docker images,<br />on your own storage.</p>
+        <ContainerYard />
+      </div>
+      <main className="login-panel">
+        <form onSubmit={submit}>
+          <Logo size={30} />
+          <h1>Sign in to the registry</h1>
+          {error && <Notice>{error}</Notice>}
+          <label className="field">
+            <span>Username</span>
             <input
-              type="text"
-              id="username"
-              className="form-control"
+              className="input"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter your username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck="false"
               required
               autoFocus
-              disabled={isLoading}
+            />
+          </label>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <PasswordInput
+              id="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+              visible={visible}
+              onToggle={() => setVisible(!visible)}
             />
           </div>
-
-          <div className="mb-4">
-            <label htmlFor="password" className="form-label">
-              <i className="bi bi-lock me-2"></i>Password
-            </label>
-            <div className="input-group">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                id="password"
-                className="form-control"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                required
-                disabled={isLoading}
-              />
-              <button
-                className="btn btn-outline-secondary"
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                disabled={isLoading}
-                title="Toggle password visibility"
-              >
-                <i className={showPassword ? 'bi bi-eye-slash' : 'bi bi-eye'}></i>
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-login w-100"
-            disabled={isLoading || !username || !password}
-          >
-            {isLoading ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                Signing in...
-              </>
-            ) : (
-              <>
-                <i className="bi bi-box-arrow-in-right me-2"></i>Sign In
-              </>
-            )}
-          </button>
+          <Button type="submit" variant="primary" className="btn-block" busy={isLoading}>
+            {isLoading ? 'Signing in' : 'Sign in'}
+          </Button>
         </form>
-      </div>
+      </main>
     </div>
   );
 }
 
 export default Login;
-

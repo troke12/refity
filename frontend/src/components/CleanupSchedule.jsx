@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { maintenanceAPI } from '../services/api';
 import { formatDate } from '../utils/formatDate';
+import { errorMessage } from '../utils/image';
+import { Button } from './ui';
+import { useFeedback } from './Feedback';
 
 const FREQUENCIES = [
   { days: 0, label: 'Off' },
@@ -24,11 +27,12 @@ const nextOccurrence = (time) => {
 };
 
 function CleanupSchedule() {
+  const { toast } = useFeedback();
   const [saved, setSaved] = useState(null);
   const [days, setDays] = useState(0);
   const [time, setTime] = useState('03:00');
   const [untagged, setUntagged] = useState(false);
-  const [message, setMessage] = useState(null);
+  const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const apply = (schedule) => {
@@ -40,22 +44,22 @@ function CleanupSchedule() {
 
   useEffect(() => {
     maintenanceAPI.gcSchedule().then(apply)
-      .catch(() => setMessage({ error: true, text: 'Could not load the schedule.' }));
+      .catch(() => setError('The schedule could not be loaded.'));
   }, []);
 
   const save = async (e) => {
     e.preventDefault();
     setIsSaving(true);
-    setMessage(null);
+    setError('');
     try {
       apply(await maintenanceAPI.saveGCSchedule({
         interval_days: days,
         untagged,
         ...(days > 0 && { next_run_at: nextOccurrence(time).toISOString() }),
       }));
-      setMessage({ text: 'Schedule saved.' });
+      toast(days > 0 ? 'Schedule saved.' : 'Automatic cleanup is off.');
     } catch (err) {
-      setMessage({ error: true, text: err.response?.data?.errors?.[0]?.message || err.message });
+      setError(errorMessage(err));
     } finally {
       setIsSaving(false);
     }
@@ -63,35 +67,38 @@ function CleanupSchedule() {
 
   const known = FREQUENCIES.some((f) => f.days === days);
 
+  const isChanged = saved && (days !== saved.interval_days
+    || (days > 0 && (untagged !== saved.untagged || time !== timeOf(saved.next_run_at))));
+
   return (
-    <form onSubmit={save} className="border-top mt-4 pt-3">
-      <h6>Automatic cleanup</h6>
-      <p className="text-muted small">Follows the tag rules above and deletes without a preview.</p>
-      <div className="d-flex flex-wrap align-items-end gap-3">
-        <div>
-          <label htmlFor="gc-days" className="form-label small mb-1">Run</label>
-          <select id="gc-days" className="form-select" value={days} disabled={!saved} onChange={(e) => setDays(Number(e.target.value))}>
+    <form onSubmit={save} className="settings">
+      <h2>Schedule</h2>
+      <p>A scheduled cleanup follows the rules and deletes without a preview.</p>
+      <div className="field-row">
+        <label className="field">
+          <span>Run</span>
+          <select className="input" value={days} disabled={!saved} onChange={(e) => setDays(Number(e.target.value))}>
             {FREQUENCIES.map((f) => <option key={f.days} value={f.days}>{f.label}</option>)}
             {!known && <option value={days}>Every {days} days</option>}
           </select>
-        </div>
+        </label>
         {days > 0 && (
-          <>
-            <div>
-              <label htmlFor="gc-time" className="form-label small mb-1">At (your time)</label>
-              <input id="gc-time" type="time" required className="form-control" value={time} onChange={(e) => setTime(e.target.value)} />
-            </div>
-            <div className="form-check mb-2">
-              <input id="gc-schedule-untagged" type="checkbox" className="form-check-input" checked={untagged} onChange={(e) => setUntagged(e.target.checked)} />
-              <label htmlFor="gc-schedule-untagged" className="form-check-label">Also delete untagged images</label>
-            </div>
-          </>
+          <label className="field">
+            <span>At, in your time</span>
+            <input type="time" required className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
         )}
-        <button type="submit" className="btn btn-primary" disabled={!saved || isSaving}>Save schedule</button>
       </div>
-      <div aria-live="polite" className="mt-2 small">
-        {message && <span className={message.error ? 'text-danger' : 'text-success'}>{message.text} </span>}
-        {saved?.next_run_at && <span className="text-muted">Next run: {formatDate(saved.next_run_at)}</span>}
+      {days > 0 && (
+        <label className="checkbox">
+          <input type="checkbox" checked={untagged} onChange={(e) => setUntagged(e.target.checked)} />
+          <span>Also delete images without a tag</span>
+        </label>
+      )}
+      {error && <small className="is-error" role="alert">{error}</small>}
+      <div className="settings-foot">
+        <Button type="submit" variant={isChanged ? 'primary' : 'quiet'} busy={isSaving} disabled={!isChanged}>Save schedule</Button>
+        {saved?.next_run_at && <small>Next run {formatDate(saved.next_run_at)}</small>}
       </div>
     </form>
   );

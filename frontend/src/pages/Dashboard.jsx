@@ -1,199 +1,166 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { dashboardAPI, ftpAPI, isAdmin } from '../services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { Plus, RefreshCw, Search } from 'lucide-react';
+import { dashboardAPI, ftpAPI, groupsAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
-import { formatTB } from '../utils/formatTB';
+import { errorMessage, plural, registryHost } from '../utils/image';
+import { Button, Command, Notice, SkeletonRows } from '../components/ui';
+import { useFeedback } from '../components/Feedback';
+import CreateGroupDialog from '../components/CreateGroupDialog';
+import RepositoryTable from '../components/RepositoryTable';
+import Shell from '../components/Shell';
 
-import StatCard from '../components/StatCard';
-import CreateGroupModal from '../components/CreateGroupModal';
-import StorageCleanup from '../components/StorageCleanup';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
-import './Dashboard.css';
+const USAGE_REFRESH_MS = 2 * 60 * 1000;
+// A queue this old means that the storage server is not accepting uploads.
+const STUCK_UPLOAD_SECONDS = 10 * 60;
 
-function Dashboard() {
-  const [data, setData] = useState(null);
-  const [ftpUsage, setFtpUsage] = useState(null);
-  const [ftpUsageEnabled, setFtpUsageEnabled] = useState(true); // false when backend returns enabled: false (e.g. not using Hetzner)
-  const ftpIntervalRef = useRef(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
-
-  const loadData = useCallback(async () => {
-    try {
-      const dashboardData = await dashboardAPI.get();
-      setData(dashboardData);
-    } catch (error) {
-      console.error('Failed to load dashboard:', error);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  const loadFTPUsage = async () => {
-    if (!ftpUsageEnabled) return;
-    try {
-      const usage = await ftpAPI.getUsage();
-      if (usage && usage.enabled === false) {
-        setFtpUsageEnabled(false);
-        if (ftpIntervalRef.current) {
-          clearInterval(ftpIntervalRef.current);
-          ftpIntervalRef.current = null;
-        }
-        return;
-      }
-      if (usage && usage.error) {
-        setFtpUsage(null);
-      } else {
-        setFtpUsage(usage);
-      }
-    } catch (error) {
-      setFtpUsage(null);
-    }
-  };
+function StorageUsage() {
+  const [usage, setUsage] = useState(null);
 
   useEffect(() => {
-    loadData();
-    loadFTPUsage();
-    ftpIntervalRef.current = setInterval(loadFTPUsage, 2 * 60 * 1000);
-    return () => {
-      if (ftpIntervalRef.current) clearInterval(ftpIntervalRef.current);
+    let timer;
+    const load = async () => {
+      try {
+        const next = await ftpAPI.getUsage();
+        if (next.enabled === false) clearInterval(timer); // not a Hetzner box: there is nothing to show
+        else setUsage(next);
+      } catch {
+        setUsage(null);
+      }
     };
+    timer = setInterval(load, USAGE_REFRESH_MS);
+    load();
+    return () => clearInterval(timer);
   }, []);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    loadData();
-  };
-
-  const handleGroupCreated = () => {
-    setShowCreateGroupModal(false);
-    loadData();
-  };
-
-
-  if (isLoading) {
-    return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
-        <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
-      </div>
-    );
-  }
-
+  if (!usage?.total_size) return null;
+  const percent = Math.min(100, (usage.used_size / usage.total_size) * 100);
   return (
-    <div className="container-main">
-      <Navbar onRefresh={handleRefresh} isRefreshing={isRefreshing} />
-
-      <div className="container-fluid px-0">
-        <div className="stats-section">
-          <div className="row g-3 stats-row">
-            <div className={`col-12 col-sm-6 ${ftpUsageEnabled ? 'col-lg-2' : 'col-md-4'}`}>
-              <StatCard
-                icon="bi-images"
-                label="Total Images"
-                value={data?.total_images || 0}
-                gradient="primary"
-              />
-            </div>
-            <div className={`col-12 col-sm-6 ${ftpUsageEnabled ? 'col-lg-2' : 'col-md-4'}`}>
-              <StatCard
-                icon="bi-folder"
-                label="Total Groups"
-                value={data?.groups?.length || 0}
-                gradient="success"
-              />
-            </div>
-            <div className={`col-12 col-sm-6 ${ftpUsageEnabled ? 'col-lg-3' : 'col-md-4'}`}>
-              <StatCard
-                icon="bi-hdd"
-                label="Size of all tags"
-                value={formatBytes(data?.total_size || 0)}
-                gradient="warning"
-              />
-            </div>
-            {ftpUsageEnabled && (
-              <div className="col-12 col-sm-6 col-lg-5">
-                <StatCard
-                  icon="bi-server"
-                  label="FTP Usage"
-                  value={ftpUsage ? `${formatBytes(ftpUsage.used_size)} / ${formatTB(ftpUsage.total_size_tb)}` : 'N/A'}
-                  gradient="primary"
-                />
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <div className="card-header-title-wrapper">
-              <div>
-                <h5>
-                  <i className="bi bi-folder"></i>
-                  Groups
-                </h5>
-                <small>List of all groups and their repositories</small>
-              </div>
-              <button
-                onClick={() => setShowCreateGroupModal(true)}
-                className="btn-create-group-icon"
-                title="Create New Group"
-              >
-                <i className="bi bi-plus-circle-fill"></i>
-              </button>
-            </div>
-          </div>
-          <div className="card-body">
-            {data?.groups && data.groups.length > 0 ? (
-              <div className="row g-3">
-                {data.groups.map((group) => (
-                  <div key={group.name} className="col-12 col-sm-6 col-lg-3">
-                    <Link
-                      to={`/group/${encodeURIComponent(group.name)}`}
-                      className="text-decoration-none"
-                    >
-                      <div className="card h-100 group-card">
-                        <div className="card-body">
-                          <h6 className="card-title">
-                            <i className="bi bi-folder-fill"></i>
-                            {group.name}
-                          </h6>
-                          <p className="card-text text-muted mb-0">
-                            <i className="bi bi-box"></i>
-                            {group.repositories} {group.repositories === 1 ? 'repo' : 'repos'}
-                          </p>
-                        </div>
-                      </div>
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-state">
-                <i className="bi bi-folder-x"></i>
-                <p className="mb-0">No groups found. Create a group to get started.</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {isAdmin() && <StorageCleanup onCleaned={loadData} />}
+    <div className="usage">
+      <span>Storage box</span>
+      <div className={`meter ${percent > 90 ? 'is-full' : ''}`} role="img" aria-label={`${percent.toFixed(0)} percent used`}>
+        <div style={{ width: `${percent}%` }} />
       </div>
-
-      <CreateGroupModal
-        show={showCreateGroupModal}
-        onClose={() => setShowCreateGroupModal(false)}
-        onCreated={handleGroupCreated}
-      />
-      
-      <Footer />
+      <span><strong>{formatBytes(usage.used_size)}</strong> of {formatBytes(usage.total_size)}</span>
     </div>
   );
 }
 
-export default Dashboard;
+function Health({ spool, corrupt }) {
+  const stuck = spool?.pending > 0 && spool.oldest_age_seconds > STUCK_UPLOAD_SECONDS;
+  return (
+    <>
+      {stuck && (
+        <Notice kind="warning">
+          <strong>{plural(spool.pending, 'upload')} ({formatBytes(spool.pending_bytes)}) cannot reach the storage server.</strong>{' '}
+          Refity keeps them on its own disk and retries.{spool.last_error && ` Last error: ${spool.last_error}`}
+        </Notice>
+      )}
+      {corrupt?.removed > 0 && (
+        <Notice kind="warning">
+          <details>
+            <summary><strong>{plural(corrupt.removed, 'damaged layer')} had to be removed.</strong> Push the affected images again to restore them.</summary>
+            <ul className="mono-list">{(corrupt.paths || []).map((p) => <li key={p}>{p}</li>)}</ul>
+          </details>
+        </Notice>
+      )}
+    </>
+  );
+}
 
+function Dashboard() {
+  const { toast } = useFeedback();
+  const [data, setData] = useState(null);
+  const [groups, setGroups] = useState(null);
+  const [error, setError] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const summary = await dashboardAPI.get();
+      const loaded = await Promise.all((summary.groups || []).map(async ({ name }) => {
+        try {
+          return { name, repositories: (await groupsAPI.getRepositories(name)).repositories || [] };
+        } catch {
+          return { name, repositories: [], failed: true };
+        }
+      }));
+      setData(summary);
+      setGroups(loaded);
+      setError('');
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const refresh = async () => {
+    setIsRefreshing(true);
+    await load();
+    setIsRefreshing(false);
+  };
+
+  const query = search.trim().toLowerCase();
+  const shown = query
+    ? (groups || [])
+      .map((g) => ({ ...g, repositories: g.repositories.filter((r) => `${g.name}/${r.name}`.toLowerCase().includes(query)) }))
+      .filter((g) => g.repositories.length > 0 || g.name.toLowerCase().includes(query))
+    : groups;
+
+  return (
+    <Shell
+      title="Registry"
+      summary={data && groups && (
+        <>
+          {plural(groups.reduce((n, g) => n + g.repositories.length, 0), 'repository', 'repositories')} with{' '}
+          {plural(data.total_images, 'tag')}, <span title="Layers that images share are counted more than once.">{formatBytes(data.total_size)} in total</span>
+        </>
+      )}
+      actions={(
+        <>
+          <Button icon={RefreshCw} busy={isRefreshing} onClick={refresh}>Refresh</Button>
+          {isAdmin() && <Button variant="primary" icon={Plus} onClick={() => setIsCreating(true)}>New group</Button>}
+        </>
+      )}
+    >
+      {error && <Notice action={<Button size="small" onClick={refresh}>Try again</Button>}>The registry could not be loaded: {error}</Notice>}
+      {data && <Health spool={data.spool} corrupt={data.corrupt} />}
+      {!groups && !error && <SkeletonRows />}
+      {groups?.length === 0 && (
+        <div className="empty">
+          <h2>Push your first image</h2>
+          <p>Tag an image with this registry&apos;s address and a group, then push it. The group and the repository are created for you.</p>
+          <Command text={`docker login ${registryHost()}`} />
+          <Command text={`docker tag my-app ${registryHost()}/my-group/my-app:v1`} />
+          <Command text={`docker push ${registryHost()}/my-group/my-app:v1`} />
+        </div>
+      )}
+      {groups?.length > 0 && (
+        <>
+          <div className="toolbar">
+            <label className="search">
+              <Search aria-hidden="true" />
+              <input type="search" placeholder="Find a repository" aria-label="Find a repository" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <StorageUsage />
+          </div>
+          {shown.length > 0
+            ? <RepositoryTable groups={shown} showGroups onDeleted={load} />
+            : <p className="no-match">No repository matches “{search}”.</p>}
+        </>
+      )}
+      {isCreating && (
+        <CreateGroupDialog
+          onClose={() => setIsCreating(false)}
+          onCreated={(name) => { setIsCreating(false); toast(`Created group ${name}.`); load(); }}
+        />
+      )}
+    </Shell>
+  );
+}
+
+export default Dashboard;
