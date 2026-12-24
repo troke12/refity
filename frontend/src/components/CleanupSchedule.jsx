@@ -66,7 +66,7 @@ function CleanupSchedule() {
   return (
     <form onSubmit={save} className="border-top mt-4 pt-3">
       <h6>Automatic cleanup</h6>
-      <p className="text-muted small">Scheduled cleanups delete unused data without a preview.</p>
+      <p className="text-muted small">Follows the tag rules above and deletes without a preview.</p>
       <div className="d-flex flex-wrap align-items-end gap-3">
         <div>
           <label htmlFor="gc-days" className="form-label small mb-1">Run</label>

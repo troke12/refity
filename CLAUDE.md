@@ -79,7 +79,7 @@ Repository delete (`DELETE /api/repositories/{repo}`) deletes the DB rows first;
 
 Tag and artifact delete (`internal/registry/delete.go`), modelled on Harbor:
 - **Tag** (`DELETE /api/repositories/{repo}/tags/{tag}`, `DELETE /v2/<name>/manifests/<tag>`): removes the name only; the image stays pullable by digest.
-- **Artifact** (`DELETE /api/repositories/{repo}/artifacts/{digest}`, `DELETE /v2/<name>/manifests/<digest>`): removes the manifest and every tag of the repository that points at it. Refused with 409 while a tagged multi-arch index in the repository references it. The platform manifests of a deleted index are left in place.
+- **Artifact** (`DELETE /api/repositories/{repo}/artifacts/{digest}`, `DELETE /v2/<name>/manifests/<digest>`): removes the manifest and every tag of the repository that points at it. Refused with 409 while a tagged multi-arch index in the repository references it. The manifests a deleted index consists of are recorded in `released_manifests` (retention does the same): the garbage collection then treats them as unused unless another manifest needs them, even without `untagged`. This matters for nearly every image: a current Docker pushes an index with an attestation. A push clears the record.
 - Neither removes layers; the garbage collection does.
 - Each file goes through `removeManifestFile`: under the uploaders' path lock, remote first, then the spool job, the read cache and the database row. If storage is unreachable the answer is 503 and nothing has changed. A push spooled while the delete runs wins and keeps its row.
 - `deleteCount(repo)` moves on every delete. Anything that reads a manifest and stores something derived from it later (cache fill, OCI copy, database row) compares it, so a concurrent pull or push cannot bring a deleted manifest back.
@@ -89,6 +89,11 @@ Garbage collection (`internal/registry/gc.go`): `POST /api/maintenance/gc` (admi
 - If a manifest cannot be read or is not JSON, or the database has tags while storage lists none, the repository is skipped with an error and nothing in it is deleted.
 - Objects newer than `gcMinAge` (24 h), or that a client pushed, pulled, asked about (HEAD) or referenced within that time, are kept. That covers docker skipping the upload of a layer it was told exists. New code that tells a client a blob exists must call `touchObject` before checking.
 - `sweepObject` marks an object before looking at the note, `touchObject` notes before looking at the mark. Keep that order. A manifest PUT whose layer was collected anyway is refused with `MANIFEST_BLOB_UNKNOWN`.
+
+Tag rules (`internal/registry/tagpolicy.go`): `GET`/`PUT /api/maintenance/tag-policy` (admin), stored in `settings`, edited in the dashboard. Off by default except that `latest` is protected.
+- `keep_last` is applied inside a garbage collection run (`GCOptions.Policy`, a snapshot taken at the start), so a preview shows the space really freed. Images are ranked by push time; what a tag points at comes from storage, the database only supplies the time. An image is kept, and not counted, when a time is uncertain (tag missing from the database, or its row names another digest). Images pushed within 24 h, protected or immutable tags, excluded repositories and platforms of a kept index stay too.
+- Removal order per image: tags (`removeExpired`), then its digest files. It stops as soon as somebody pushed the image again. 
+- `immutable_tags`: a push with other content and any tag or image delete answer 409; deleting the whole repository is still allowed. If the rules cannot be read, pushes and cleanups fail instead of running without protection.
 
 `POST /api/maintenance/sync-tags` (admin) reports tags that exist only in storage or only in the database; `?repository=group/repo` limits it, `?apply=true` adds the missing database rows. It never deletes. Versions up to v1.3.0 deleted only the database row of a tag, so their "deleted" tags show up as `storage_only`.
 

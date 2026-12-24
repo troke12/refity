@@ -3,11 +3,13 @@ import { maintenanceAPI } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate } from '../utils/formatDate';
 import CleanupSchedule from './CleanupSchedule';
+import TagRules from './TagRules';
 
 const POLL_MS = 3000;
 
 function StorageCleanup({ onCleaned }) {
   const [status, setStatus] = useState(null);
+  const [policy, setPolicy] = useState(null);
   const [untagged, setUntagged] = useState(false);
   const [error, setError] = useState('');
   const [isStarting, setIsStarting] = useState(false);
@@ -16,6 +18,7 @@ function StorageCleanup({ onCleaned }) {
 
   useEffect(() => {
     maintenanceAPI.gcStatus().then(setStatus).catch(() => setError('Could not load the cleanup status.'));
+    maintenanceAPI.tagPolicy().then(setPolicy).catch(() => setError('Could not load the tag rules.'));
   }, []);
 
   useEffect(() => {
@@ -34,7 +37,7 @@ function StorageCleanup({ onCleaned }) {
   }, [running, onCleaned]);
 
   const start = async (remove) => {
-    if (remove && !window.confirm(`Delete ${formatBytes(status.unused_bytes)} of unused data?${untagged ? '\n\nThis includes images that no tag points at. Anything still pulling them by digest will fail.' : ''}\n\nThis cannot be undone.`)) {
+    if (remove && !window.confirm(`Delete ${formatBytes(status.unused_bytes)} of data?${status.expired_tags > 0 ? `\n\nThis deletes ${status.expired_images} old images with ${status.expired_tags} tags. They can no longer be pulled.` : ''}${untagged ? '\n\nThis includes images that no tag points at. Anything still pulling them by digest will fail.' : ''}\n\nThis cannot be undone.`)) {
       return;
     }
     setIsStarting(true);
@@ -49,12 +52,13 @@ function StorageCleanup({ onCleaned }) {
   };
 
   const finished = status?.finished_at && !running;
-  // Only what a preview with the same setting has shown can be deleted.
+  // Only what a preview with the same settings has shown can be deleted.
   const canDelete = finished && !status.options.remove && !status.options.repository
-    && status.options.untagged === untagged && status.unused_blobs + status.unused_manifests > 0;
+    && status.options.untagged === untagged && JSON.stringify(status.options.policy) === JSON.stringify(policy)
+    && status.expired_images + status.unused_blobs + status.unused_manifests > 0;
   const failed = (status?.repositories || []).filter((r) => r.error);
   const affected = (status?.repositories || [])
-    .filter((r) => r.unused_blobs + r.unused_manifests > 0)
+    .filter((r) => r.expired_images + r.unused_blobs + r.unused_manifests > 0)
     .sort((a, b) => b.unused_bytes - a.unused_bytes);
 
   return (
@@ -64,9 +68,11 @@ function StorageCleanup({ onCleaned }) {
           <i className="bi bi-recycle"></i>
           Storage cleanup
         </h5>
-        <small>Find and delete layers that no image uses any more</small>
+        <small>Delete old images and layers that no image uses any more</small>
       </div>
       <div className="card-body">
+        {policy && <TagRules policy={policy} onSaved={setPolicy} disabled={running} />}
+
         <div className="d-flex flex-wrap align-items-center gap-3">
           <button type="button" className="btn btn-outline-primary" onClick={() => start(false)} disabled={running || isStarting}>
             Preview
@@ -98,8 +104,8 @@ function StorageCleanup({ onCleaned }) {
           {finished && (
             <p className="mb-2">
               {status.options.remove
-                ? `Deleted ${formatBytes(status.removed_bytes)}: ${status.removed_blobs} layers and ${status.removed_manifests} manifests.`
-                : `Can be freed: ${formatBytes(status.unused_bytes)} in ${status.unused_blobs} layers and ${status.unused_manifests} manifests${status.options.untagged ? ', untagged images included' : ''}.`}
+                ? `Deleted ${formatBytes(status.removed_bytes)}: ${status.removed_tags} old tags, ${status.removed_blobs} layers and ${status.removed_manifests} manifests.`
+                : `Can be freed: ${formatBytes(status.unused_bytes)} in ${status.expired_images} old images (${status.expired_tags} tags), ${status.unused_blobs} layers and ${status.unused_manifests} manifests${status.options.untagged ? ', untagged images included' : ''}.`}
               {status.interrupted && ' The run was interrupted before it was complete.'}
               <small className="text-muted ms-2">{formatDate(status.finished_at)}</small>
             </p>
@@ -116,12 +122,20 @@ function StorageCleanup({ onCleaned }) {
             <div className="table-responsive">
               <table className="table table-sm mb-0">
                 <thead>
-                  <tr><th>Repository</th><th>Unused</th><th>Stored before</th></tr>
+                  <tr><th>Repository</th><th>Old tags</th><th>Unused</th><th>Stored before</th></tr>
                 </thead>
                 <tbody>
                   {affected.map((r) => (
                     <tr key={r.repository}>
                       <td data-label="Repository">{r.repository}</td>
+                      <td data-label="Old tags">
+                        {r.expired_tags ? (
+                          <details>
+                            <summary>{r.expired_tags.length}</summary>
+                            <small className="text-break">{r.expired_tags.join(', ')}</small>
+                          </details>
+                        ) : 0}
+                      </td>
                       <td data-label="Unused">{formatBytes(r.unused_bytes)}</td>
                       <td data-label="Stored before">{formatBytes(r.blob_bytes)}</td>
                     </tr>

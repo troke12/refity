@@ -226,6 +226,12 @@ func (d *Database) createTables() error {
 		return err
 	}
 
+	// Manifests that belonged to a deleted image, see MarkReleased
+	_, err = d.db.Exec(`CREATE TABLE IF NOT EXISTS released_manifests (name TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (name, digest))`)
+	if err != nil {
+		return err
+	}
+
 	if err := d.removeOrphans(); err != nil {
 		log.Printf("Warning: removing orphaned layer/manifest rows failed: %v", err)
 	}
@@ -416,6 +422,48 @@ func (d *Database) SetSetting(key, value string) error {
 	return err
 }
 
+// MarkReleased records manifests whose image was deleted on purpose. Without the record they would look
+// like any untagged image, which a garbage collection keeps by default.
+func (d *Database) MarkReleased(name string, digests []string) error {
+	return d.inTx(func(tx *sql.Tx) error {
+		for _, digest := range digests {
+			if _, err := tx.Exec(`INSERT OR IGNORE INTO released_manifests (name, digest) VALUES (?, ?)`, name, digest); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// ClearReleased forgets manifests that were collected or pushed again.
+func (d *Database) ClearReleased(name string, digests []string) error {
+	return d.inTx(func(tx *sql.Tx) error {
+		for _, digest := range digests {
+			if _, err := tx.Exec(`DELETE FROM released_manifests WHERE name = ? AND digest = ?`, name, digest); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (d *Database) GetReleased(name string) ([]string, error) {
+	rows, err := d.db.Query(`SELECT digest FROM released_manifests WHERE name = ?`, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var digest string
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		out = append(out, digest)
+	}
+	return out, rows.Err()
+}
+
 // Image operations
 
 // ImageLayer is one layer of an image as recorded by SaveImage.
@@ -585,6 +633,9 @@ func (d *Database) DeleteImage(name, tag string) error {
 // DeleteRepository removes a repository and everything recorded about its tags.
 func (d *Database) DeleteRepository(name string) error {
 	return d.inTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM released_manifests WHERE name = ?`, name); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM repositories WHERE name = ?`, name); err != nil {
 			return err
 		}

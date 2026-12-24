@@ -155,6 +155,14 @@ export const maintenanceAPI = {
     const response = await api.post('/api/maintenance/gc', null, { params: { remove, untagged } });
     return response.data;
   },
+  tagPolicy: async () => {
+    const response = await api.get('/api/maintenance/tag-policy');
+    return response.data;
+  },
+  saveTagPolicy: async (policy) => {
+    const response = await api.put('/api/maintenance/tag-policy', policy);
+    return response.data;
+  },
   gcSchedule: async () => {
     const response = await api.get('/api/maintenance/gc/schedule');
     return response.data;

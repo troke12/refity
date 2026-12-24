@@ -641,6 +641,26 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 				return
 			}
 		}
+		if !strings.HasPrefix(ref, "sha256:") {
+			unlock, err := lockImmutableTag(context.TODO(), db, name, ref, godigest.FromBytes(manifest).String())
+			if errors.Is(err, ErrTagImmutable) {
+				registryError(w, "DENIED", err.Error(), http.StatusConflict)
+				return
+			}
+			if err != nil {
+				storageUnavailable(w, r, err)
+				return
+			}
+			defer unlock()
+		}
+		// After protectReferences: a cleanup that releases these from now on sees its notes and backs off.
+		if db != nil {
+			own := manifestDigests(manifest)
+			if err := db.ClearReleased(name, append(childManifests(manifest), own[:]...)); err != nil {
+				storageUnavailable(w, r, err)
+				return
+			}
+		}
 		// Taken before anything is stored, so a delete that overlaps this push is noticed.
 		deletes := deleteCount(name)
 		// Hitung digest manifest

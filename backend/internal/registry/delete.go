@@ -67,6 +67,21 @@ func parseManifest(data []byte) (manifestDoc, error) {
 	return m, err
 }
 
+// childManifests returns the digests of the manifests an index consists of.
+func childManifests(data []byte) []string {
+	m, err := parseManifest(data)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, c := range m.Manifests {
+		if validDigest.MatchString(c.Digest) {
+			out = append(out, c.Digest)
+		}
+	}
+	return out
+}
+
 // manifestDigests returns the digests a stored manifest is known by: its own, and the one clients see
 // after the Docker-to-OCI rewrite on read.
 func manifestDigests(data []byte) [2]string {
@@ -150,6 +165,9 @@ func DeleteTag(ctx context.Context, d *database.Database, repo, tag string) erro
 	if sftpDriver == nil {
 		return errors.New("registry storage is not initialised")
 	}
+	if err := checkDeletable(d, tag); err != nil {
+		return err
+	}
 	ctx, cancel := deleteContext(ctx)
 	defer cancel()
 	known := false
@@ -179,8 +197,9 @@ func forgetTag(d *database.Database, repo, tag string) error {
 // DeleteArtifact removes the image with this digest and every tag of the repository that points at it.
 // It returns the removed tags. The digest files go last, so a delete that failed half way can be repeated.
 //
-// The platform manifests of a multi-arch image are left for the garbage collection: whether another
-// (possibly untagged) image shares them takes a look at every manifest in the repository.
+// The platform manifests of a multi-arch image are released to the garbage collection: whether another
+// (possibly untagged) image shares them takes a look at every manifest in the repository. Images built
+// with a current Docker are of this kind too, because they carry a build attestation.
 func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest string) ([]string, error) {
 	if !ValidateRepoName(repo) || !validDigest.MatchString(digest) {
 		return nil, ErrManifestNotFound
@@ -222,6 +241,9 @@ func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest stri
 	if !found && len(targets) == 0 {
 		return nil, ErrManifestNotFound
 	}
+	if err := checkDeletable(d, targets...); err != nil {
+		return nil, err
+	}
 	for tag, content := range tags {
 		m, err := parseManifest(content)
 		if err != nil || matches(content) {
@@ -234,6 +256,15 @@ func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest stri
 		}
 	}
 	sort.Strings(targets)
+	if d != nil {
+		released := childManifests(data)
+		for _, tag := range targets {
+			released = append(released, childManifests(tags[tag])...)
+		}
+		if err := d.MarkReleased(repo, released); err != nil {
+			return nil, err
+		}
+	}
 	deleted := []string{}
 	for _, tag := range targets {
 		// The tag may have been pushed again since it was listed, so its bytes are checked once more.
@@ -454,7 +485,7 @@ func WriteDeleteError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrManifestNotFound):
 		registryError(w, "MANIFEST_UNKNOWN", "manifest not found", http.StatusNotFound)
-	case errors.Is(err, ErrManifestInUse):
+	case errors.Is(err, ErrManifestInUse), errors.Is(err, ErrTagImmutable):
 		registryError(w, "DENIED", err.Error(), http.StatusConflict)
 	default:
 		log.Printf("[DELETE] failed: %v", err)

@@ -119,20 +119,26 @@ type GCOptions struct {
 	Untagged bool `json:"untagged"`
 	// Repository limits the run to one repository.
 	Repository string `json:"repository,omitempty"`
+	// Policy is the tag rules this run applies, as they were when it started.
+	Policy TagPolicy `json:"policy"`
 }
 
 // GCRepo is the result for one repository. Without Remove, the Unused numbers are what would be deleted.
 type GCRepo struct {
-	Repository      string `json:"repository"`
-	Manifests       int    `json:"manifests"`
-	Untagged        int    `json:"untagged_manifests"`
-	Blobs           int    `json:"blobs"`
-	BlobBytes       int64  `json:"blob_bytes"`
-	UnusedManifests int    `json:"unused_manifests"`
-	UnusedBlobs     int    `json:"unused_blobs"`
-	UnusedBytes     int64  `json:"unused_bytes"`
+	Repository string `json:"repository"`
+	Manifests  int    `json:"manifests"`
+	Untagged   int    `json:"untagged_manifests"`
+	Blobs      int    `json:"blobs"`
+	BlobBytes  int64  `json:"blob_bytes"`
+	// ExpiredTags belong to images beyond the policy's KeepLast. The unused numbers include them.
+	ExpiredImages   int      `json:"expired_images"`
+	ExpiredTags     []string `json:"expired_tags,omitempty"`
+	UnusedManifests int      `json:"unused_manifests"`
+	UnusedBlobs     int      `json:"unused_blobs"`
+	UnusedBytes     int64    `json:"unused_bytes"`
 	// Recent counts blobs that nothing references yet but that are too new to delete.
 	Recent           int    `json:"recent_blobs"`
+	RemovedTags      int    `json:"removed_tags"`
 	RemovedManifests int    `json:"removed_manifests"`
 	RemovedBlobs     int    `json:"removed_blobs"`
 	RemovedBytes     int64  `json:"removed_bytes"`
@@ -152,6 +158,9 @@ type GCStatus struct {
 	Interrupted bool `json:"interrupted,omitempty"`
 	// Failed counts repositories that were skipped or left unfinished because of an error.
 	Failed           int      `json:"failed"`
+	ExpiredImages    int      `json:"expired_images"`
+	ExpiredTags      int      `json:"expired_tags"`
+	RemovedTags      int      `json:"removed_tags"`
 	UnusedManifests  int      `json:"unused_manifests"`
 	UnusedBlobs      int      `json:"unused_blobs"`
 	UnusedBytes      int64    `json:"unused_bytes"`
@@ -189,7 +198,10 @@ func isRecent(fi os.FileInfo) bool { return time.Since(fi.ModTime()) < gcMinAge 
 // repoManifests is everything the mark phase knows about a repository.
 type repoManifests struct {
 	byDigest map[string][]byte // content of every digest-named manifest
-	roots    [][]byte          // manifests of the tags
+	roots    [][]byte          // manifests that count as in use because of a tag
+	tags     map[string][]byte // as stored
+	images   []*database.Image
+	contents map[string]string // manifests in the database, by digest
 }
 
 // spooledDigests lists digest-named manifests of repo that are still waiting to be uploaded.
@@ -226,17 +238,13 @@ func loadManifests(ctx context.Context, d *database.Database, repo string, files
 	if len(tags) == 0 && len(images) > 0 {
 		return nil, fmt.Errorf("the database has %d tag(s) but storage lists none", len(images))
 	}
-	m := &repoManifests{byDigest: map[string][]byte{}}
+	m := &repoManifests{byDigest: map[string][]byte{}, tags: tags, images: images, contents: contents}
 	for tag, data := range tags {
 		if !json.Valid(data) {
 			return nil, fmt.Errorf("manifest of tag %s is not valid JSON", tag)
 		}
-		m.roots = append(m.roots, data)
 	}
-	// Tags the database has and storage lacks keep their layers too: something is off, so do not add to it.
-	for _, c := range contents {
-		m.roots = append(m.roots, []byte(c))
-	}
+	m.setRoots(nil)
 
 	digests := map[string]bool{}
 	for _, digest := range spooled {
@@ -272,6 +280,31 @@ func loadManifests(ctx context.Context, d *database.Database, repo string, files
 		return nil
 	})
 	return m, err
+}
+
+// setRoots makes the tags the roots, except those of the expired images.
+func (m *repoManifests) setRoots(expired []*expiredImage) {
+	skipTag, skipDigest := map[string]bool{}, map[string]bool{}
+	for _, im := range expired {
+		for _, tag := range im.tags {
+			skipTag[tag] = true
+		}
+		for _, v := range im.digests {
+			skipDigest[v] = true
+		}
+	}
+	m.roots = nil
+	for tag, data := range m.tags {
+		if !skipTag[tag] {
+			m.roots = append(m.roots, data)
+		}
+	}
+	// Tags the database has and storage lacks keep their layers too: something is off, so do not add to it.
+	for digest, c := range m.contents {
+		if !skipDigest[digest] {
+			m.roots = append(m.roots, []byte(c))
+		}
+	}
 }
 
 // reachable returns every digest that is in use when the roots, and the manifests keep says so for, stay.
@@ -376,26 +409,67 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 			res.Untagged++
 		}
 	}
+	// Images beyond KeepLast stop counting as in use. One that a kept manifest still needs, such as a
+	// platform of a multi-arch image, stays with its tags.
+	released, err := d.GetReleased(repo)
+	if err != nil {
+		return res, err
+	}
+	expired := o.Policy.expired(repo, m.tags, m.images, time.Now())
+	isExpired := map[string]bool{} // in use only if something else that is in use needs it
 	keep := func(digest string) bool {
 		fi, listed := files[digest]
-		return !o.Untagged || !listed || isRecent(fi) || recentlyTouched(manifestPathOf(repo, digest))
+		if recentlyTouched(manifestPathOf(repo, digest)) {
+			return true
+		}
+		if isExpired[digest] {
+			return false
+		}
+		return !o.Untagged || !listed || isRecent(fi)
 	}
-	used := m.reachable(keep)
-	var dead []string
+	var used map[string]bool
+	for {
+		clear(isExpired)
+		for _, digest := range released {
+			isExpired[digest] = true
+		}
+		for _, im := range expired {
+			for _, digest := range im.releases() {
+				isExpired[digest] = true
+			}
+		}
+		m.setRoots(expired)
+		used = m.reachable(keep)
+		var still []*expiredImage
+		for _, im := range expired {
+			if !used[im.digests[0]] && !used[im.digests[1]] {
+				still = append(still, im)
+			}
+		}
+		if len(still) == len(expired) {
+			break
+		}
+		expired = still
+	}
+	for _, im := range expired {
+		res.ExpiredImages++
+		res.ExpiredTags = append(res.ExpiredTags, im.tags...)
+	}
+	dead := map[string]bool{}
 	for digest := range m.byDigest {
 		if !used[digest] {
-			dead = append(dead, digest)
+			dead[digest] = true
 		}
 	}
 	res.UnusedManifests = len(dead)
 
-	if o.Remove && len(dead) > 0 {
+	if o.Remove && len(expired)+len(dead) > 0 {
 		var mu sync.Mutex
-		survived := map[string]bool{}
-		for _, digest := range dead {
+		survived := map[string]bool{} // still there, whatever the reason: keeps its layers
+		for digest := range dead {
 			survived[digest] = true
 		}
-		sweepErr := eachTag(dead, func(digest string) error {
+		sweep := func(digest string) error {
 			ok, err := sweepObject(ctx, manifestPathOf(repo, digest))
 			if ok {
 				mu.Lock()
@@ -404,12 +478,56 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 				mu.Unlock()
 			}
 			return err
-		})
-		if sweepErr != nil {
-			return res, fmt.Errorf("deleting manifests: %w", sweepErr)
 		}
-		// What is still there keeps its layers.
-		used = m.reachable(func(digest string) bool { return keep(digest) || survived[digest] })
+		// An image loses its tags and then right away its manifest. Interrupted in between, it would be
+		// just another untagged image, which later runs leave alone by default.
+		for _, im := range expired {
+			if ctx.Err() != nil {
+				return res, ctx.Err()
+			}
+			removed, gone, err := removeExpired(ctx, d, repo, im)
+			res.RemovedTags += len(removed)
+			if len(removed) > 0 {
+				log.Printf("[GC] %s: removed old image %s with tag(s) %v", repo, im.digests[0], removed)
+			}
+			if err != nil {
+				return res, fmt.Errorf("deleting old tags: %w", err)
+			}
+			for i, v := range im.digests {
+				if !dead[v] || (i == 1 && v == im.digests[0]) {
+					continue
+				}
+				delete(dead, v) // decided here, the sweep below leaves it alone
+				if !gone {
+					continue
+				}
+				if err := sweep(v); err != nil {
+					return res, fmt.Errorf("deleting manifests: %w", err)
+				}
+			}
+			if !gone {
+				m.roots = append(m.roots, im.content)
+			}
+		}
+		var names []string
+		for digest := range dead {
+			names = append(names, digest)
+		}
+		if err := eachTag(names, sweep); err != nil {
+			return res, fmt.Errorf("deleting manifests: %w", err)
+		}
+		var done []string
+		for digest := range isExpired {
+			if _, stored := m.byDigest[digest]; !stored || !survived[digest] && !used[digest] {
+				done = append(done, digest)
+			}
+		}
+		if err := d.ClearReleased(repo, done); err != nil {
+			return res, err
+		}
+		used = m.reachable(func(digest string) bool {
+			return survived[digest] || keep(digest)
+		})
 	}
 
 	var unused []string
@@ -464,6 +582,11 @@ func CurrentGC() GCStatus {
 
 // StartGC starts a garbage collection in the background.
 func StartGC(d *database.Database, o GCOptions) error {
+	policy, err := loadTagPolicy(d)
+	if err != nil {
+		return err
+	}
+	o.Policy = policy
 	repos := []string{o.Repository}
 	if o.Repository == "" {
 		all, err := d.GetRepositories()
@@ -494,7 +617,7 @@ func StartGC(d *database.Database, o GCOptions) error {
 }
 
 func runGC(ctx context.Context, d *database.Database, repos []string, o GCOptions) {
-	log.Printf("[GC] Started: %d repositories, remove=%v, untagged=%v", len(repos), o.Remove, o.Untagged)
+	log.Printf("[GC] Started: %d repositories, remove=%v, untagged=%v, keep_last=%d", len(repos), o.Remove, o.Untagged, o.Policy.KeepLast)
 	for _, repo := range repos {
 		if ctx.Err() != nil {
 			break
@@ -506,13 +629,19 @@ func runGC(ctx context.Context, d *database.Database, repos []string, o GCOption
 		if err != nil {
 			res.Error = err.Error()
 			log.Printf("[GC] %s: stopped, the rest of it is left alone: %v", repo, err)
-		} else if res.UnusedBlobs+res.UnusedManifests > 0 {
+		} else if res.ExpiredImages+res.UnusedBlobs+res.UnusedManifests > 0 {
 			log.Printf("[GC] %s: %d manifest(s) and %d blob(s) unused (%d bytes); removed %d and %d (%d bytes)", repo,
 				res.UnusedManifests, res.UnusedBlobs, res.UnusedBytes, res.RemovedManifests, res.RemovedBlobs, res.RemovedBytes)
+		}
+		if res.RemovedTags > 0 && onImageSaved != nil {
+			onImageSaved()
 		}
 		gcMu.Lock()
 		s := &gcStatus
 		s.Done++
+		s.ExpiredImages += res.ExpiredImages
+		s.ExpiredTags += len(res.ExpiredTags)
+		s.RemovedTags += res.RemovedTags
 		if err != nil {
 			s.Failed++
 		}

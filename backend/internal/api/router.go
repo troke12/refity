@@ -135,6 +135,11 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if path == "/api/maintenance/tag-policy" {
+		auth.AdminMiddleware(registry.TagPolicyHandler(r.apiHandler.db)).ServeHTTP(w, req)
+		return
+	}
+
 	// 404 for unknown routes
 	http.NotFound(w, req)
 }
