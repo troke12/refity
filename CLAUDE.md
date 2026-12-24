@@ -63,7 +63,7 @@ Restarts are survivable without SFTP: the process always starts, even when no lo
 
 Startup log: the backend logs either `Server supports posix-rename@openssh.com: uploads replace files atomically` or `Server lacks posix-rename@openssh.com: uploads use remove+rename after the new temp file is verified (old version stays until then)`. In the second case a tag manifest is briefly absent between the remove and the rename (never partial).
 
-Container shutdown: on SIGTERM the server drains HTTP requests for up to 30 s, then stops the upload workers (pending jobs stay on disk and resume on the next start). Docker's default grace period is 10 s, so set `stop_grace_period: 45s` on the backend service, otherwise in-flight pushes are killed mid-drain.
+Container shutdown: on SIGTERM the server drains HTTP requests for up to 30 s, then stops the upload workers (pending jobs stay on disk and resume on the next start). Docker's default grace period is 10 s, so `docker-compose.yml` sets `stop_grace_period: 45s` on the backend service; keep that in other deployments, otherwise in-flight pushes are killed mid-drain.
 
 Sync mode caveat: with `SFTP_SYNC_UPLOAD=true` the request body is staged locally first and uploaded after the digest check (the old direct body-to-SFTP stream could not be retried on another connection). The final PUT therefore waits for the whole remote upload with no bytes flowing to the client, which can exceed an upstream proxy's response timeout (e.g. Cloudflare's 100 s) for large layers. Prefer the default async mode behind such proxies.
 
@@ -77,17 +77,37 @@ Healing corrupt blobs: before the spool, the sync streaming path wrote blobs str
 
 Repository delete (`DELETE /api/repositories/{repo}`) deletes the DB rows first; only if that succeeds it purges the repo's pending uploads, cached objects and any corrupt marks (`registry.PurgeRepo`) and then deletes the remote folder. Marks are dropped there because the remote folder is going away, so a mark has nothing left to guard against and would otherwise follow the repository name into its next life. Remote `*.uploading-*` temp files older than 24 h (crashed uploads) are swept at startup.
 
+Tag and artifact delete (`internal/registry/delete.go`), modelled on Harbor:
+- **Tag** (`DELETE /api/repositories/{repo}/tags/{tag}`, `DELETE /v2/<name>/manifests/<tag>`): removes the name only; the image stays pullable by digest.
+- **Artifact** (`DELETE /api/repositories/{repo}/artifacts/{digest}`, `DELETE /v2/<name>/manifests/<digest>`): removes the manifest and every tag of the repository that points at it. Refused with 409 while a tagged multi-arch index in the repository references it. The manifests a deleted index consists of are recorded in `released_manifests` (retention does the same): the garbage collection then treats them as unused unless another manifest needs them, even without `untagged`. This matters for nearly every image: a current Docker pushes an index with an attestation. A push clears the record.
+- Neither removes layers; the garbage collection does.
+- Each file goes through `removeManifestFile`: under the uploaders' path lock, remote first, then the spool job, the read cache and the database row. If storage is unreachable the answer is 503 and nothing has changed. A push spooled while the delete runs wins and keeps its row.
+- `deleteCount(repo)` moves on every delete. Anything that reads a manifest and stores something derived from it later (cache fill, OCI copy, database row) compares it, so a concurrent pull or push cannot bring a deleted manifest back.
+
+Garbage collection (`internal/registry/gc.go`): `POST /api/maintenance/gc` (admin) starts one background run, `GET` returns its progress or the last result (kept in memory only). Report-only unless `?remove=true`; `?repository=` limits it; `?untagged=true` also collects images no tag leads to (off: they count as in use). The schedule for automatic (deleting) runs is set in the web UI, not by environment variables: `GET`/`PUT /api/maintenance/gc/schedule`, stored in the `settings` table (`gcschedule.go`). A run missed by more than an hour moves to the same time the next day.
+- Per repository, because blobs are stored per repository. Mark reads every manifest from storage (tags always from the tag file, never the database row, which can be out of date); any digest mentioned anywhere in a kept manifest is in use, and a manifest whose `subject` is in use is kept. The `layers` table is never consulted: it is incomplete for older pushes and empty for multi-arch tags.
+- If a manifest cannot be read or is not JSON, or the database has tags while storage lists none, the repository is skipped with an error and nothing in it is deleted.
+- Objects newer than `gcMinAge` (24 h), or that a client pushed, pulled, asked about (HEAD) or referenced within that time, are kept. That covers docker skipping the upload of a layer it was told exists. New code that tells a client a blob exists must call `touchObject` before checking.
+- `sweepObject` marks an object before looking at the note, `touchObject` notes before looking at the mark. Keep that order. A manifest PUT whose layer was collected anyway is refused with `MANIFEST_BLOB_UNKNOWN`.
+
+Tag rules (`internal/registry/tagpolicy.go`): `GET`/`PUT /api/maintenance/tag-policy` (admin), stored in `settings`, edited on the Cleanup page. Off by default except that `latest` is protected.
+- `keep_last` is applied inside a garbage collection run (`GCOptions.Policy`, a snapshot taken at the start), so a preview shows the space really freed. Images are ranked by push time; what a tag points at comes from storage, the database only supplies the time. An image is kept, and not counted, when a time is uncertain (tag missing from the database, or its row names another digest). Images pushed within 24 h, protected or immutable tags, excluded repositories and platforms of a kept index stay too.
+- Removal order per image: tags (`removeExpired`), then its digest files. It stops as soon as somebody pushed the image again. 
+- `immutable_tags`: a push with other content and any tag or image delete answer 409; deleting the whole repository is still allowed. If the rules cannot be read, pushes and cleanups fail instead of running without protection.
+
+`POST /api/maintenance/sync-tags` (admin) reports tags that exist only in storage or only in the database; `?repository=group/repo` limits it, `?apply=true` adds the missing database rows. It never deletes. Versions up to v1.3.0 deleted only the database row of a tag, so their "deleted" tags show up as `storage_only`.
+
 Superseded tag versions: re-pushing a tag while the previous version is still uploading cancels the older job (`supersedeLocked` cancels an in-flight attempt) so it is never committed after the newer one. The spool's queue order is `Job.Seq`, not `CreatedAt`, so a clock that steps backwards cannot reorder recovered jobs; `Seq` only matters on recovery from disk, which the spool package covers directly.
 
 ### Database
-SQLite via `mattn/go-sqlite3`. Schema auto-created on startup in `internal/database/database.go`. Tables: users, images, repositories, layers, manifests, groups. On first run user `admin` is seeded with a random password written to `<data>/initial-admin-password` (0600, never logged). `users.token_version` is bumped on password change and logout; `auth.JWTMiddleware` re-reads the user on every request (`auth.SetUserLookup`, wired in `main.go`) and rejects tokens with an old version, taking role and name from the database.
+SQLite via `mattn/go-sqlite3`. Schema auto-created on startup in `internal/database/database.go`. Tables: users, images, repositories, layers, manifests, groups, settings (key/JSON value). Foreign keys are not enforced (enabling them would make the `images` rebuild migration cascade), so deletes remove child rows explicitly. On first run user `admin` is seeded with a random password written to `<data>/initial-admin-password` (0600, never logged). `users.token_version` is bumped on password change and logout; `auth.JWTMiddleware` re-reads the user on every request (`auth.SetUserLookup`, wired in `main.go`) and rejects tokens with an old version, taking role and name from the database.
 
 ### Security invariants
 - Every name from a request that becomes a storage path goes through `registry.ValidateRepoName` / `ValidateGroupName` / `ValidateTag`. `r.URL.Path` is already percent-decoded: never decode it again (`url.QueryUnescape` on it turned `%252e%252e` into `..`). The SFTP driver's `registrySubdir` refuses anything outside `registry/` as a last line of defence.
 - Client addresses come from `netutil.ClientIP` (rightmost untrusted `X-Forwarded-For` hop, `TRUSTED_PROXIES`), never from the leftmost header entry.
 
 ### Frontend
-React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/services/api.js` (Axios with JWT interceptor). Styling via Bootstrap 5 CDN. In production, Nginx serves the SPA and proxies `/api/*` and `/v2/*` to the backend (template in `nginx.conf.template`, substituted by `docker-entrypoint.sh`).
+React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/services/api.js` (Axios with JWT interceptor). Styling is one hand-written stylesheet (`src/index.css`, colour tokens for light and dark at the top); fonts and icons are npm packages, and nothing loads from a CDN (the CSP in `nginx.conf.template` forbids it). `public/theme.js` sets the theme before the first paint and is a separate file because the CSP blocks inline scripts. Shared controls are in `src/components/ui.jsx`; use `useFeedback()` (`Feedback.jsx`) for confirmations and messages, not `window.confirm`/`alert`. `DigestMark` draws an image digest as a container stack, so tags of the same image look the same. In production, Nginx serves the SPA and proxies `/api/*` and `/v2/*` to the backend (template in `nginx.conf.template`, substituted by `docker-entrypoint.sh`).
 
 ### Registry protocol details
 - Chunked blob uploads use HMAC-signed state tokens in `Location` headers (no server-side session storage).
@@ -118,4 +138,6 @@ React 18 SPA with Vite. Routes defined in `src/App.jsx`. API client in `src/serv
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/docker-publish.yml`) builds and pushes `troke12/refity-backend` and `troke12/refity-frontend` to Docker Hub on `v*` tags.
+`GET /healthz` (no login, also proxied by nginx, used by the image's `HEALTHCHECK`) is 503 only when the database fails; an unreachable Storage Box is reported as `storage: unavailable` with 200, because the service still works from spool and cache. That field can lag up to 5 minutes (the pool's keepalive) when nothing uses the storage.
+
+`.github/workflows/test.yml` runs vet, tests and the frontend build on pull requests and `master`, and before every release. GitHub Actions (`.github/workflows/docker-publish.yml`) builds and pushes `troke12/refity-backend` and `troke12/refity-frontend` to Docker Hub on `v*` tags.

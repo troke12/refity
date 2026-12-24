@@ -11,8 +11,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -148,6 +150,9 @@ func ValidateGroupName(name string) bool {
 // ValidateTag reports whether tag is a valid image tag.
 func ValidateTag(tag string) bool { return validTag.MatchString(tag) }
 
+// ValidateDigest reports whether digest is a well-formed sha256 digest.
+func ValidateDigest(digest string) bool { return validDigest.MatchString(digest) }
+
 func validateBlobDigest(digest string) bool {
 	return validDigest.MatchString(digest)
 }
@@ -229,7 +234,7 @@ func RegistryHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	// /_catalog
 	if path == "_catalog" && r.Method == http.MethodGet {
-		handleCatalog(w)
+		handleCatalog(w, r)
 		return
 	}
 	// /<name>/tags/list
@@ -595,6 +600,15 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 			w.Write([]byte("Failed to read manifest"))
 			return
 		}
+		missingBlobs, err := protectReferences(context.TODO(), name, manifest)
+		if err != nil {
+			storageUnavailable(w, r, err)
+			return
+		}
+		if len(missingBlobs) > 0 {
+			registryError(w, "MANIFEST_BLOB_UNKNOWN", missingBlobsMessage(missingBlobs), http.StatusBadRequest)
+			return
+		}
 		contentType := r.Header.Get("Content-Type")
 		if strings.Contains(contentType, "manifest.list.v2+json") || strings.Contains(contentType, "oci.image.index.v1+json") {
 			// Validasi semua referensi manifest ada di SFTP
@@ -629,6 +643,28 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 				return
 			}
 		}
+		if !strings.HasPrefix(ref, "sha256:") {
+			unlock, err := lockImmutableTag(context.TODO(), db, name, ref, godigest.FromBytes(manifest).String())
+			if errors.Is(err, ErrTagImmutable) {
+				registryError(w, "DENIED", err.Error(), http.StatusConflict)
+				return
+			}
+			if err != nil {
+				storageUnavailable(w, r, err)
+				return
+			}
+			defer unlock()
+		}
+		// After protectReferences: a cleanup that releases these from now on sees its notes and backs off.
+		if db != nil {
+			own := manifestDigests(manifest)
+			if err := db.ClearReleased(name, append(childManifests(manifest), own[:]...)); err != nil {
+				storageUnavailable(w, r, err)
+				return
+			}
+		}
+		// Taken before anything is stored, so a delete that overlaps this push is noticed.
+		deletes := deleteCount(name)
 		// Hitung digest manifest
 		manifestDigest := godigest.FromBytes(manifest)
 		digestStr := manifestDigest.String()
@@ -659,17 +695,22 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 		// Save image metadata to database only for real tags (not digest refs like sha256:...)
 		// Docker pushes manifest by digest first, then by tag; we only want one row per tag.
 		if db != nil && !strings.HasPrefix(ref, "sha256:") {
-			go func() {
-				if err := saveImageToDatabase(name, ref, manifestDigest.String(), manifest); err != nil {
+			save := func(ctx context.Context) {
+				if err := saveImageToDatabase(ctx, name, ref, manifest, deletes); err != nil {
 					log.Printf("Failed to save image to database: %v", err)
 				}
-			}()
+			}
+			// Tracked, so a shutdown right after the push waits for the row instead of losing it.
+			if !goBackground(save) {
+				save(context.TODO())
+			}
 		}
 
 		w.Header().Set("Docker-Content-Digest", manifestDigest.String())
 		w.WriteHeader(http.StatusCreated)
 		w.Write([]byte("Manifest uploaded"))
 	case http.MethodGet, http.MethodHead:
+		deletes := deleteCount(name)
 		// Coba ambil manifest dengan ref yang diberikan (bisa tag atau digest)
 		manifest, err := readManifest(context.TODO(), manifestPath)
 		// A storage failure is not "manifest unknown": Docker treats 404 as permanent, 503 as retryable.
@@ -682,7 +723,7 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 
 				if strings.HasPrefix(ref, "sha256:") {
 					// Ref adalah digest, cari image dengan digest ini
-					img, dbErr = db.GetImageByDigest(ref)
+					img, dbErr = db.GetImageByDigest(name, ref)
 				} else {
 					// Ref adalah tag, cari image dengan tag ini
 					img, dbErr = db.GetImage(name, ref)
@@ -705,6 +746,12 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 						}
 					}
 				}
+			}
+
+			// The fallback goes through a tag, which may have moved since the row was written: never answer a
+			// digest request with a manifest that is not that digest.
+			if err == nil && strings.HasPrefix(ref, "sha256:") && !manifestHasDigest(manifest, ref) {
+				err = os.ErrNotExist
 			}
 
 			if err != nil {
@@ -743,50 +790,94 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 		// written in the background: checking the remote can take up to the acquire timeout during an
 		// outage, and a pull must not wait for a cosmetic copy.
 		if manifestDigest != storedDigest {
-			goOCICopy(ociDigestPath, manifest)
+			goOCICopy(name, ociDigestPath, manifest, deletes)
 		}
 		w.WriteHeader(http.StatusOK)
 		w.Write(manifest)
+	case http.MethodDelete:
+		deleteManifest(w, r, name, ref)
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
 }
 
-func handleCatalog(w http.ResponseWriter) {
-	entries, err := sftpDriver.List(context.TODO(), "registry")
-	// Names that so far exist only in the upload spool (pushed, not yet on SFTP).
-	var pending []string
-	if sp := blobSpool(); sp != nil {
-		for _, job := range sp.Pending("registry/") {
-			if top, _, ok := strings.Cut(strings.TrimPrefix(job.Remote, "registry/"), "/"); ok && top != "" {
-				pending = append(pending, top)
-			}
+// handleCatalog lists full repository names (group/repo) in order. ?n= limits the page and ?last= continues
+// after a name, as the distribution spec describes.
+func handleCatalog(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := 0
+	if v := q.Get("n"); v != "" {
+		var err error
+		if limit, err = strconv.Atoi(v); err != nil || limit < 0 {
+			registryError(w, "PAGINATION_NUMBER_INVALID", "n must be a number, 0 or more", http.StatusBadRequest)
+			return
 		}
 	}
-	if err != nil && len(pending) == 0 {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("Failed to list repositories"))
+	names, err := repositoryNames(r.Context())
+	if err != nil {
+		storageUnavailable(w, r, err)
 		return
 	}
+	last := q.Get("last")
 	repos := []string{}
-	seen := map[string]bool{}
-	for _, e := range append(entries, pending...) {
-		if !seen[e] {
-			seen[e] = true
-			repos = append(repos, e)
+	for _, n := range names {
+		if n > last {
+			repos = append(repos, n)
+		}
+	}
+	if q.Has("n") && len(repos) > limit {
+		repos = repos[:limit]
+		if limit > 0 {
+			next := url.Values{"n": {strconv.Itoa(limit)}, "last": {repos[limit-1]}}
+			w.Header().Set("Link", "</v2/_catalog?"+next.Encode()+`>; rel="next"`)
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(`{"repositories":` + toJSONString(repos) + `}`))
+	_ = json.NewEncoder(w).Encode(map[string]any{"repositories": repos})
+}
+
+// repositoryNames returns the sorted names of all repositories, including those pushed moments ago.
+func repositoryNames(ctx context.Context) ([]string, error) {
+	seen := map[string]bool{}
+	if sp := blobSpool(); sp != nil {
+		for _, job := range sp.Pending("registry/") {
+			seen[repoOf(job.Remote)] = true
+		}
+	}
+	if db != nil {
+		repos, err := db.GetRepositories()
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range repos {
+			seen[n] = true
+		}
+	} else {
+		groups, err := sftpDriver.List(ctx, "registry")
+		if err != nil && !isNotFound(err) && len(seen) == 0 {
+			return nil, err
+		}
+		for _, g := range groups {
+			repos, err := sftpDriver.List(ctx, "registry/"+g)
+			if err != nil {
+				continue
+			}
+			for _, n := range repos {
+				seen[g+"/"+n] = true
+			}
+		}
+	}
+	names := []string{}
+	for n := range seen {
+		if validateRepoName(n) {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	return names, nil
 }
 
 // Helper untuk konversi slice ke JSON string
-func toJSONString(v interface{}) string {
-	b, _ := json.Marshal(v)
-	return string(b)
-}
-
 func commitBlobUpload(w http.ResponseWriter, r *http.Request, path string) {
 	parts := strings.SplitN(path, "/blobs/uploads/", 2)
 	if len(parts) != 2 {
@@ -884,6 +975,7 @@ func commitBlobUpload(w http.ResponseWriter, r *http.Request, path string) {
 			w.Write([]byte("Blob committed (empty)"))
 			return
 		}
+		touchObject(blobPath)
 		// No data was sent: the client may be mounting a blob that already exists (spool, cache or remote).
 		if sftpDriver != nil && objectExists(ctx, blobPath) {
 			w.Header().Set("Location", fmt.Sprintf("/v2/%s/blobs/%s", name, parsedDigest.String()))
@@ -1037,6 +1129,7 @@ func handleTagsList(w http.ResponseWriter, path string) {
 		seen[e] = true
 		tags = append(tags, e)
 	}
+	sort.Strings(tags)
 	resp := map[string]interface{}{
 		"name": repo,
 		"tags": tags,
@@ -1045,94 +1138,60 @@ func handleTagsList(w http.ResponseWriter, path string) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-// saveImageToDatabase saves image metadata to database
-func saveImageToDatabase(name, tag, digest string, manifestData []byte) error {
+// imageRecord builds the database record of a tag from its manifest. The size of a multi-arch image is the
+// sum of its child manifests' layers.
+func imageRecord(ctx context.Context, name, tag string, data []byte) (database.ImageRecord, error) {
+	rec := database.ImageRecord{Name: name, Tag: tag, Digest: godigest.FromBytes(data).String(), Content: string(data)}
+	m, err := parseManifest(data)
+	if err != nil {
+		return rec, err
+	}
+	for _, l := range m.Layers {
+		rec.Size += l.Size
+		if l.Digest != "" && l.MediaType != "" {
+			rec.Layers = append(rec.Layers, database.ImageLayer{Digest: l.Digest, MediaType: l.MediaType, Size: l.Size})
+		}
+	}
+	if rec.Size == 0 && sftpDriver != nil {
+		for _, child := range m.Manifests {
+			if !validDigest.MatchString(child.Digest) {
+				continue
+			}
+			b, err := readManifest(ctx, manifestPathOf(name, child.Digest))
+			if err != nil {
+				continue
+			}
+			if cm, err := parseManifest(b); err == nil {
+				for _, l := range cm.Layers {
+					rec.Size += l.Size
+				}
+			}
+		}
+	}
+	return rec, nil
+}
+
+// saveImageToDatabase records a pushed tag. deletes is the repository's delete counter from before the
+// manifest was stored: when it moved, the tag may have been deleted while this was running, and a row
+// for a tag that is gone must not stay behind.
+func saveImageToDatabase(ctx context.Context, name, tag string, manifestData []byte, deletes int64) error {
 	if db == nil {
 		return nil
 	}
-
-	// Parse manifest to get size information
-	var manifest map[string]interface{}
-	if err := json.Unmarshal(manifestData, &manifest); err != nil {
-		return err
-	}
-
-	// Calculate total size: from layers (single image) or for manifest list fetch each sub-manifest and sum layer sizes
-	var totalSize int64
-	if layers, ok := manifest["layers"].([]interface{}); ok {
-		for _, layer := range layers {
-			if layerMap, ok := layer.(map[string]interface{}); ok {
-				if size, ok := layerMap["size"].(float64); ok {
-					totalSize += int64(size)
-				}
-			}
-		}
-	}
-	if totalSize == 0 {
-		// Manifest list (multi-arch): resolve each referenced manifest and sum its layer sizes
-		if manifests, ok := manifest["manifests"].([]interface{}); ok && sftpDriver != nil {
-			manifestPathBase := "registry/" + name + "/manifests/"
-			for _, m := range manifests {
-				mMap, ok := m.(map[string]interface{})
-				if !ok {
-					continue
-				}
-				digestStr, _ := mMap["digest"].(string)
-				if digestStr == "" {
-					continue
-				}
-				subManifestBytes, err := readManifest(context.TODO(), manifestPathBase+digestStr)
-				if err != nil {
-					continue
-				}
-				var subManifest map[string]interface{}
-				if json.Unmarshal(subManifestBytes, &subManifest) != nil {
-					continue
-				}
-				if layers, ok := subManifest["layers"].([]interface{}); ok {
-					for _, layer := range layers {
-						if layerMap, ok := layer.(map[string]interface{}); ok {
-							if size, ok := layerMap["size"].(float64); ok {
-								totalSize += int64(size)
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// Create image in database
-	image, err := db.CreateImage(name, tag, digest, totalSize)
+	rec, err := imageRecord(ctx, name, tag, manifestData)
 	if err != nil {
 		return err
 	}
-
-	// Save layers
-	if layers, ok := manifest["layers"].([]interface{}); ok {
-		for _, layer := range layers {
-			if layerMap, ok := layer.(map[string]interface{}); ok {
-				if digest, ok := layerMap["digest"].(string); ok {
-					if mediaType, ok := layerMap["mediaType"].(string); ok {
-						if size, ok := layerMap["size"].(float64); ok {
-							err := db.CreateLayer(image.ID, digest, mediaType, int64(size))
-							if err != nil {
-								log.Printf("Failed to save layer %s: %v", digest, err)
-							}
-						}
-					}
-				}
+	if err := db.SaveImage(rec); err != nil {
+		return err
+	}
+	if deleteCount(name) != deletes {
+		if ok, err := objectExistsErr(ctx, manifestPathOf(name, tag)); err == nil && !ok {
+			if err := db.DeleteImage(name, tag); err != nil {
+				return err
 			}
 		}
 	}
-
-	// Save manifest
-	err = db.CreateManifest(image.ID, digest, string(manifestData))
-	if err != nil {
-		log.Printf("Failed to save manifest: %v", err)
-		return err
-	}
-
 	if onImageSaved != nil {
 		onImageSaved()
 	}

@@ -28,6 +28,8 @@ type Server struct {
 
 	// FailOpen, when set, can reject a write-open (flags are os.O_* values).
 	FailOpen func(path string, flags int) error
+	// FailRead, when set, can reject opening a file for reading.
+	FailRead func(path string) error
 	// FailWriteAt, when set, can fail individual writes after the file was opened (and truncated).
 	FailWriteAt func(path string, off int64) error
 
@@ -308,6 +310,11 @@ func (s *Server) local(p string) string { return filepath.Join(s.Root, filepath.
 
 func (s *Server) Fileread(r *pkgsftp.Request) (io.ReaderAt, error) {
 	s.readOpens.Add(1)
+	if s.FailRead != nil {
+		if err := s.FailRead(r.Filepath); err != nil {
+			return nil, err
+		}
+	}
 	return os.Open(s.local(r.Filepath))
 }
 

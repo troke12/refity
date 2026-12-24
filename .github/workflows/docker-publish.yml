@@ -9,7 +9,11 @@ env:
   REGISTRY: docker.io
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   build-and-push:
+    needs: test
     runs-on: ubuntu-latest
     environment: master
     permissions:

@@ -731,6 +731,9 @@ func (p *DriverPool) settleProbe(c *sftp.Client, probe <-chan error) {
 	p.park(c)
 }
 
+// Unavailable reports that no connection to the storage is up, for status displays.
+func (p *DriverPool) Unavailable() bool { return p.alive.Load() == 0 }
+
 // unavailableNow reports that waiting for a client is pointless: no connection is alive and either the
 // auth breaker is holding all dials back, or the latest dial failed moments ago (network outage).
 func (p *DriverPool) unavailableNow() bool {
@@ -971,13 +974,18 @@ func (d *PoolStorageDriver) Stat(ctx context.Context, path string) (FileInfo, er
 	return client.Stat(path)
 }
 
-func (d *PoolStorageDriver) List(ctx context.Context, path string) ([]string, error) {
+// ListInfo is List with size and modification time, which the server sends along anyway.
+func (d *PoolStorageDriver) ListInfo(ctx context.Context, path string) ([]os.FileInfo, error) {
 	client := d.Pool.getClientCtx(ctx)
 	if client == nil {
 		return nil, ErrUnavailable
 	}
 	defer d.Pool.putClient(client)
-	fis, err := client.ReadDir(path)
+	return client.ReadDir(path)
+}
+
+func (d *PoolStorageDriver) List(ctx context.Context, path string) ([]string, error) {
+	fis, err := d.ListInfo(ctx, path)
 	if err != nil {
 		return nil, err
 	}

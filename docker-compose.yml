@@ -19,6 +19,8 @@ services:
     environment:
       - PORT=5000
     restart: unless-stopped
+    # The server lets running requests finish for up to 30 s; Docker's default of 10 s would cut pushes off.
+    stop_grace_period: 45s
     networks:
       default:
         aliases:

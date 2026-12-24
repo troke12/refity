@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -219,6 +220,21 @@ func (d *Database) createTables() error {
 		return err
 	}
 
+	// Settings changed from the web UI
+	_, err = d.db.Exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
+	if err != nil {
+		return err
+	}
+
+	// Manifests that belonged to a deleted image, see MarkReleased
+	_, err = d.db.Exec(`CREATE TABLE IF NOT EXISTS released_manifests (name TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (name, digest))`)
+	if err != nil {
+		return err
+	}
+
+	if err := d.removeOrphans(); err != nil {
+		log.Printf("Warning: removing orphaned layer/manifest rows failed: %v", err)
+	}
 	return nil
 }
 
@@ -301,6 +317,12 @@ func (d *Database) Close() error {
 }
 
 // User operations
+// Ping checks that the database answers a query.
+func (d *Database) Ping() error {
+	var n int
+	return d.db.QueryRow(`SELECT COUNT(*) FROM settings`).Scan(&n)
+}
+
 func (d *Database) GetUserByUsername(username string) (*User, error) {
 	var user User
 	err := d.db.QueryRow(`
@@ -391,33 +413,175 @@ func (d *Database) DeleteUser(id int64) error {
 	return err
 }
 
+// GetSetting returns a stored setting; ok is false when it was never set.
+func (d *Database) GetSetting(key string) (value string, ok bool, err error) {
+	err = d.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return value, err == nil, err
+}
+
+func (d *Database) SetSetting(key, value string) error {
+	_, err := d.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
+// MarkReleased records manifests whose image was deleted on purpose. Without the record they would look
+// like any untagged image, which a garbage collection keeps by default.
+func (d *Database) MarkReleased(name string, digests []string) error {
+	return d.inTx(func(tx *sql.Tx) error {
+		for _, digest := range digests {
+			if _, err := tx.Exec(`INSERT OR IGNORE INTO released_manifests (name, digest) VALUES (?, ?)`, name, digest); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// ClearReleased forgets manifests that were collected or pushed again.
+func (d *Database) ClearReleased(name string, digests []string) error {
+	return d.inTx(func(tx *sql.Tx) error {
+		for _, digest := range digests {
+			if _, err := tx.Exec(`DELETE FROM released_manifests WHERE name = ? AND digest = ?`, name, digest); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (d *Database) GetReleased(name string) ([]string, error) {
+	rows, err := d.db.Query(`SELECT digest FROM released_manifests WHERE name = ?`, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var digest string
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		out = append(out, digest)
+	}
+	return out, rows.Err()
+}
+
 // Image operations
-func (d *Database) CreateImage(name, tag, digest string, size int64) (*Image, error) {
-	result, err := d.db.Exec(`
-		INSERT INTO images (name, tag, digest, size, created_at)
-		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-		ON CONFLICT(name, tag) DO UPDATE SET
-			digest = excluded.digest,
-			size = excluded.size,
-			created_at = CURRENT_TIMESTAMP
-	`, name, tag, digest, size)
+
+// ImageLayer is one layer of an image as recorded by SaveImage.
+type ImageLayer struct {
+	Digest    string
+	MediaType string
+	Size      int64
+}
+
+// ImageRecord is everything the database keeps about one tag.
+type ImageRecord struct {
+	Name, Tag, Digest string
+	Size              int64
+	Content           string // the manifest, byte for byte (it hashes to Digest)
+	Layers            []ImageLayer
+	// CreatedAt is the push time; zero means now.
+	CreatedAt time.Time
+}
+
+const sqliteTimeFormat = "2006-01-02 15:04:05"
+
+// SaveImage records a pushed tag, replacing what the tag pointed at before. The image row, its layers
+// and its manifest change together or not at all.
+func (d *Database) SaveImage(rec ImageRecord) error {
+	_, err := d.saveImage(rec, true)
+	return err
+}
+
+// AddImageIfMissing records a tag only when the database has no row for it. The result says whether a
+// row was added.
+func (d *Database) AddImageIfMissing(rec ImageRecord) (bool, error) {
+	return d.saveImage(rec, false)
+}
+
+func (d *Database) saveImage(rec ImageRecord, replace bool) (bool, error) {
+	created := rec.CreatedAt
+	if created.IsZero() {
+		created = time.Now()
+	}
+	conflict := `DO NOTHING`
+	if replace {
+		conflict = `DO UPDATE SET digest = excluded.digest, size = excluded.size, created_at = excluded.created_at`
+	}
+	tx, err := d.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	// RETURNING, not LastInsertId: an upsert that updates leaves last_insert_rowid() at whatever the
+	// connection inserted before, which attached layers and manifests to an unrelated image.
+	var id int64
+	err = tx.QueryRow(`
+		INSERT INTO images (name, tag, digest, size, created_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(name, tag) `+conflict+` RETURNING id
+	`, rec.Name, rec.Tag, rec.Digest, rec.Size, created.UTC().Format(sqliteTimeFormat)).Scan(&id)
+	if !replace && errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, q := range []string{`DELETE FROM layers WHERE image_id = ?`, `DELETE FROM manifests WHERE image_id = ?`} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return false, err
+		}
+	}
+	for _, l := range rec.Layers {
+		if _, err := tx.Exec(`INSERT INTO layers (image_id, digest, size, media_type) VALUES (?, ?, ?, ?)`,
+			id, l.Digest, l.Size, l.MediaType); err != nil {
+			return false, err
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO manifests (image_id, digest, content) VALUES (?, ?, ?)`, id, rec.Digest, rec.Content); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// removeOrphans drops layer and manifest rows whose image is gone. Older versions left them behind on
+// every delete. A manifest that some image still points at by digest is kept: it may have been filed
+// under the wrong image (see saveImage) and its content is still right.
+func (d *Database) removeOrphans() error {
+	for _, q := range []string{
+		`DELETE FROM layers WHERE image_id NOT IN (SELECT id FROM images)`,
+		`DELETE FROM manifests WHERE image_id NOT IN (SELECT id FROM images) AND digest NOT IN (SELECT digest FROM images)`,
+	} {
+		if _, err := d.db.Exec(q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GetManifestContents returns the recorded manifests of a repository's tags, keyed by digest.
+func (d *Database) GetManifestContents(name string) (map[string]string, error) {
+	rows, err := d.db.Query(`
+		SELECT DISTINCT m.digest, m.content FROM manifests m
+		WHERE m.digest IN (SELECT digest FROM images WHERE name = ?)
+	`, name)
 	if err != nil {
 		return nil, err
 	}
-
-	id, err := result.LastInsertId()
-	if err != nil {
-		return nil, err
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var digest, content string
+		if err := rows.Scan(&digest, &content); err != nil {
+			return nil, err
+		}
+		out[digest] = content
 	}
-
-	return &Image{
-		ID:        id,
-		Name:      name,
-		Tag:       tag,
-		Digest:    digest,
-		Size:      size,
-		CreatedAt: time.Now(),
-	}, nil
+	return out, rows.Err()
 }
 
 func (d *Database) GetImage(name, tag string) (*Image, error) {
@@ -432,12 +596,13 @@ func (d *Database) GetImage(name, tag string) (*Image, error) {
 	return &img, nil
 }
 
-func (d *Database) GetImageByDigest(digest string) (*Image, error) {
+// GetImageByDigest finds a tag of repository name that points at digest.
+func (d *Database) GetImageByDigest(name, digest string) (*Image, error) {
 	var img Image
 	err := d.db.QueryRow(`
 		SELECT id, name, tag, digest, size, created_at
-		FROM images WHERE digest = ?
-	`, digest).Scan(&img.ID, &img.Name, &img.Tag, &img.Digest, &img.Size, &img.CreatedAt)
+		FROM images WHERE name = ? AND digest = ?
+	`, name, digest).Scan(&img.ID, &img.Name, &img.Tag, &img.Digest, &img.Size, &img.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -466,32 +631,53 @@ func (d *Database) GetAllImages() ([]*Image, error) {
 	return images, nil
 }
 
+// DeleteImage removes a tag and its recorded layers and manifest. A tag that does not exist is not an error.
 func (d *Database) DeleteImage(name, tag string) error {
-	_, err := d.db.Exec(`DELETE FROM images WHERE name = ? AND tag = ?`, name, tag)
-	return err
+	return d.inTx(func(tx *sql.Tx) error { return deleteImages(tx, `name = ? AND tag = ?`, name, tag) })
 }
 
+// DeleteRepository removes a repository and everything recorded about its tags.
 func (d *Database) DeleteRepository(name string) error {
-	// Delete from repositories table
-	_, err := d.db.Exec(`DELETE FROM repositories WHERE name = ?`, name)
+	return d.inTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM released_manifests WHERE name = ?`, name); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM repositories WHERE name = ?`, name); err != nil {
+			return err
+		}
+		return deleteImages(tx, `name = ?`, name)
+	})
+}
+
+func (d *Database) inTx(fn func(tx *sql.Tx) error) error {
+	tx, err := d.db.Begin()
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
-	// Delete all images for this repository
-	_, err = d.db.Exec(`DELETE FROM images WHERE name = ?`, name)
-	return err
+// deleteImages removes the images matching where, children first. SQLite does not enforce the schema's
+// ON DELETE CASCADE unless foreign keys are switched on per connection, and switching them on would make
+// the table-rebuilding migration above cascade into the layers table.
+func deleteImages(tx *sql.Tx, where string, args ...any) error {
+	for _, q := range []string{
+		`DELETE FROM layers WHERE image_id IN (SELECT id FROM images WHERE ` + where + `)`,
+		`DELETE FROM manifests WHERE image_id IN (SELECT id FROM images WHERE ` + where + `)`,
+		`DELETE FROM images WHERE ` + where,
+	} {
+		if _, err := tx.Exec(q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Layer operations
-func (d *Database) CreateLayer(imageID int64, digest, mediaType string, size int64) error {
-	_, err := d.db.Exec(`
-		INSERT INTO layers (image_id, digest, size, media_type)
-		VALUES (?, ?, ?, ?)
-	`, imageID, digest, size, mediaType)
-	return err
-}
-
 func (d *Database) GetLayersByImageID(imageID int64) ([]*Layer, error) {
 	rows, err := d.db.Query(`
 		SELECT id, image_id, digest, size, media_type
@@ -515,14 +701,6 @@ func (d *Database) GetLayersByImageID(imageID int64) ([]*Layer, error) {
 }
 
 // Manifest operations
-func (d *Database) CreateManifest(imageID int64, digest, content string) error {
-	_, err := d.db.Exec(`
-		INSERT INTO manifests (image_id, digest, content)
-		VALUES (?, ?, ?)
-	`, imageID, digest, content)
-	return err
-}
-
 func (d *Database) GetManifestByImageID(imageID int64) (*Manifest, error) {
 	var manifest Manifest
 	err := d.db.QueryRow(`
@@ -594,8 +772,10 @@ func (d *Database) GetAllRepositories() ([]*Repository, error) {
 	return repositories, nil
 }
 
+// GetRepositories returns the names of all repositories, also those whose last tag is gone: their layers
+// are still stored and have to be found by the garbage collection.
 func (d *Database) GetRepositories() ([]string, error) {
-	rows, err := d.db.Query(`SELECT DISTINCT name FROM images ORDER BY name`)
+	rows, err := d.db.Query(`SELECT name FROM images UNION SELECT name FROM repositories ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}

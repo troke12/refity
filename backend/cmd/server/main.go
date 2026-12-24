@@ -129,6 +129,7 @@ func main() {
 
 	apiRouter := api.NewAPIRouter(regDriver, db, cfg)
 	regRouter := registry.NewRouterWithDeps(localDriver, regDriver, cfg, db, apiRouter.InvalidateDashboardCache)
+	registry.RunGCSchedule(db)
 
 	// Create main router
 	mainRouter := http.NewServeMux()
@@ -137,6 +138,8 @@ func main() {
 	mainRouter.HandleFunc("/v2/", func(w http.ResponseWriter, r *http.Request) {
 		regRouter.ServeHTTP(w, r)
 	})
+
+	mainRouter.HandleFunc("/healthz", healthHandler(db.Ping, regPool.Unavailable))
 
 	// API routes (web UI API)
 	mainRouter.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

@@ -39,6 +39,9 @@ RUN mkdir -p /app/data /tmp/refity && chown refity:refity /app/data /tmp/refity
 # Expose port
 EXPOSE 5000
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-5000}/healthz" || exit 1
+
 # The server runs as the unprivileged "refity" user (uid 10001). The entrypoint starts as root only to
 # hand over /app/data, which volumes created by older images own as root, then drops privileges.
 ENTRYPOINT ["docker-entrypoint.sh"]

@@ -1,210 +1,286 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { groupsAPI, repositoriesAPI } from '../services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { RefreshCw, Search, Tag, Trash2, X } from 'lucide-react';
+import { groupsAPI, repositoriesAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
-import { formatDate } from '../utils/formatDate';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
-import './RepositoryPage.css';
+import { formatDate, timeAgo } from '../utils/formatDate';
+import { errorMessage, plural, registryHost } from '../utils/image';
+import { ActionMenu, Button, Command, CopyButton, IconButton, Notice, SkeletonRows } from '../components/ui';
+import { useDeleteRepository } from '../components/RepositoryTable';
+import { useFeedback } from '../components/Feedback';
+import DigestMark from '../components/DigestMark';
+import Shell from '../components/Shell';
 
-function getRegistryHost() {
-  const fromEnv = import.meta.env.VITE_REGISTRY_URL;
-  if (fromEnv) return fromEnv.replace(/\/$/, '');
-  if (import.meta.env.PROD) return window.location.host;
-  return 'localhost:5000';
+const PAGE_SIZE = 50;
+
+function TagList({ names }) {
+  const shown = names.slice(0, 24);
+  return (
+    <ul className="tag-list">
+      {shown.map((n) => <li key={n}>{n}</li>)}
+      {names.length > shown.length && <li className="more">and {names.length - shown.length} more</li>}
+    </ul>
+  );
 }
 
 function RepositoryPage() {
-  const { groupName, repoName } = useParams();
+  const { groupName: group, repoName: name } = useParams();
+  const fullName = `${group}/${name}`;
   const navigate = useNavigate();
-  const decodedGroup = decodeURIComponent(groupName || '');
-  const decodedRepo = decodeURIComponent(repoName || '');
-  const [data, setData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [copiedTag, setCopiedTag] = useState(null);
-  const [isDeletingRepo, setIsDeletingRepo] = useState(false);
+  const { confirm, toast } = useFeedback();
+  const deleteRepository = useDeleteRepository();
+  const admin = isAdmin();
 
-  const loadData = async () => {
+  const [tags, setTags] = useState(null);
+  const [error, setError] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState(() => new Set());
+  const [hovered, setHovered] = useState(null);
+  const [progress, setProgress] = useState('');
+
+  const load = useCallback(async () => {
     try {
-      const repoData = await groupsAPI.getTags(decodedGroup, decodedRepo);
-      setData(repoData);
-    } catch (error) {
-      console.error('Failed to load repository data:', error);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setTags((await groupsAPI.getTags(group, name)).tags || []);
+      setError('');
+    } catch (e) {
+      setError(errorMessage(e));
     }
-  };
+  }, [group, name]);
 
   useEffect(() => {
-    loadData();
-  }, [groupName, repoName]);
+    setTags(null);
+    setSearch('');
+    setPage(0);
+    setSelected(new Set());
+    load();
+  }, [load]);
 
-  const handleRefresh = () => {
+  const refresh = async () => {
     setIsRefreshing(true);
-    loadData();
+    await load();
+    setIsRefreshing(false);
   };
 
+  const all = tags || [];
+  const image = `${registryHost()}/${fullName}`;
+  const busy = progress !== '';
+  const tagsOf = (digest) => all.filter((t) => t.digest === digest).map((t) => t.name);
+  const usage = new Map();
+  all.forEach((t) => usage.set(t.digest, (usage.get(t.digest) || 0) + 1));
 
-  const registryHost = getRegistryHost();
-  const fullImage = `${registryHost}/${decodedGroup}/${decodedRepo}`;
+  const query = search.trim().toLowerCase();
+  const matching = query ? all.filter((t) => t.name.toLowerCase().includes(query) || t.digest?.includes(query)) : all;
+  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = matching.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  // Selected tags stay selected on other pages, but never while a search hides them.
+  const selection = matching.filter((t) => selected.has(t.name));
+  const selectedHere = visible.filter((t) => selected.has(t.name)).length;
 
-  const getDockerPullCmd = (tagName) => `docker pull ${fullImage}:${tagName}`;
-
-  const handleCopyDockerPull = async (tagName) => {
-    try {
-      await navigator.clipboard.writeText(getDockerPullCmd(tagName));
-      setCopiedTag(tagName);
-      setTimeout(() => setCopiedTag(null), 2000);
-    } catch (e) {
-      console.error(e);
-    }
+  const select = (list, on) => {
+    const next = new Set(selected);
+    list.forEach((t) => (on ? next.add(t.name) : next.delete(t.name)));
+    setSelected(next);
   };
 
-  const fullRepoName = `${decodedGroup}/${decodedRepo}`;
-
-  const handleDeleteTag = async (tagName) => {
-    if (!window.confirm(`Are you sure you want to delete tag "${tagName}"?`)) {
-      return;
+  // Runs one request per target, keeps what failed selected and reports the result.
+  const run = async (targets, request, namesOf, done) => {
+    const failed = [];
+    const left = new Set(selected);
+    for (const [i, tag] of targets.entries()) {
+      setProgress(targets.length > 1 ? `Deleting ${i + 1} of ${targets.length}` : 'Deleting');
+      try {
+        await request(tag);
+        namesOf(tag).forEach((n) => left.delete(n));
+      } catch (e) {
+        failed.push(`${tag.name}: ${errorMessage(e)}`);
+      }
     }
-
-    try {
-      await repositoriesAPI.deleteTag(fullRepoName, tagName);
-      loadData();
-    } catch (error) {
-      console.error('Failed to delete tag:', error);
-      alert('Failed to delete tag');
+    setSelected(left);
+    if (failed.length > 0) {
+      toast(`${failed.length} of ${targets.length} failed. ${failed.slice(0, 3).join('; ')}`, { error: true });
+    } else {
+      toast(done);
     }
+    await load();
+    setProgress('');
   };
 
-  const handleDeleteRepository = async () => {
-    if (isDeletingRepo) return;
-    if (!window.confirm(`Delete this repository and all its tags?\n\nThis will also remove the folder from SFTP. This cannot be undone.`)) return;
-    setIsDeletingRepo(true);
-    try {
-      await repositoriesAPI.delete(fullRepoName);
-      navigate(`/group/${encodeURIComponent(decodedGroup)}`);
-    } catch (error) {
-      console.error('Failed to delete repository:', error);
-      alert('Failed to delete repository: ' + (error.response?.data?.message || error.message));
-    } finally {
-      setIsDeletingRepo(false);
-    }
+  const removeTags = async (targets) => {
+    const names = targets.map((t) => t.name);
+    const yes = await confirm({
+      title: `Remove ${plural(names.length, 'tag')}`,
+      body: <><TagList names={names} /><p>Only the names go. The images stay and can still be pulled by digest.</p></>,
+      confirmLabel: names.length === 1 ? 'Remove tag' : 'Remove tags',
+    });
+    if (yes) await run(targets, (t) => repositoriesAPI.deleteTag(fullName, t.name), (t) => [t.name], `Removed ${plural(names.length, 'tag')}.`);
   };
 
-  if (isLoading) {
-    return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
-        <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
-      </div>
-    );
-  }
+  const deleteImages = async (chosen) => {
+    // One request per image: deleting it takes all of its tags, also those that are not selected.
+    const targets = [...new Map(chosen.map((t) => [t.digest, t])).values()];
+    const names = targets.flatMap((t) => tagsOf(t.digest));
+    const yes = await confirm({
+      title: `Delete ${plural(targets.length, 'image')}`,
+      body: (
+        <>
+          <TagList names={names} />
+          <p>
+            {names.length === 1 ? 'This tag stops working' : `All ${names.length} tags stop working`} and the
+            {targets.length === 1 ? ' image' : ' images'} can no longer be pulled. This cannot be undone.
+          </p>
+        </>
+      ),
+      confirmLabel: targets.length === 1 ? 'Delete image' : 'Delete images',
+    });
+    if (yes) await run(targets, (t) => repositoriesAPI.deleteArtifact(fullName, t.digest), (t) => tagsOf(t.digest), `Deleted ${plural(targets.length, 'image')}.`);
+  };
 
   return (
-    <div className="container-main">
-      <Navbar onRefresh={handleRefresh} isRefreshing={isRefreshing} title={`${decodedGroup}/${decodedRepo}`} />
-
-      <div className="container-fluid px-0">
-        <div className="card">
-          <div className="card-header">
-            <div className="card-header-content">
-              <div className="card-header-title">
-                <Link to={`/group/${encodeURIComponent(decodedGroup)}`} className="nav-link-back">
-                  <i className="bi bi-arrow-left"></i>
-                </Link>
-                <h5>
-                  <i className="bi bi-box-seam"></i>
-                  {decodedGroup}/{decodedRepo}
-                </h5>
-                <button
-                  type="button"
-                  onClick={handleDeleteRepository}
-                  disabled={isDeletingRepo}
-                  className="btn btn-link text-danger p-0 ms-2"
-                  title="Delete repository"
-                  aria-label="Delete repository"
-                >
-                  {isDeletingRepo ? (
-                    <span className="spinner-border spinner-border-sm" style={{ width: '1rem', height: '1rem' }} aria-hidden="true" />
-                  ) : (
-                    <i className="bi bi-trash"></i>
-                  )}
-                </button>
-              </div>
-              <small>List of tags for this repository</small>
-            </div>
+    <Shell
+      title={fullName}
+      heading={name}
+      crumbs={[{ to: '/', label: 'Registry' }, { to: `/group/${encodeURIComponent(group)}`, label: group }]}
+      summary={tags && `${plural(all.length, 'tag')} on ${plural(usage.size, 'image')}`}
+      actions={(
+        <>
+          <Button icon={RefreshCw} busy={isRefreshing} onClick={refresh}>Refresh</Button>
+          {admin && (
+            <ActionMenu
+              label="Repository actions"
+              items={[{
+                label: 'Delete repository',
+                icon: Trash2,
+                danger: true,
+                onSelect: async () => {
+                  if (await deleteRepository(fullName, all.length)) navigate(`/group/${encodeURIComponent(group)}`);
+                },
+              }]}
+            />
+          )}
+        </>
+      )}
+    >
+      {error && <Notice action={<Button size="small" onClick={refresh}>Try again</Button>}>The tags could not be loaded: {error}</Notice>}
+      {!tags && !error && <SkeletonRows rows={8} />}
+      {tags?.length === 0 && (
+        <div className="empty">
+          <h2>No tags</h2>
+          <p>Push an image to this repository to see it here.</p>
+          <Command text={`docker push ${image}:v1`} />
+        </div>
+      )}
+      {all.length > 0 && (
+        <>
+          <div className="toolbar">
+            <label className="search">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="Find a tag or digest"
+                aria-label="Find a tag or digest"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+              />
+            </label>
+            {query && <span className="muted">{plural(matching.length, 'match', 'matches')}</span>}
+            <Command text={`docker pull ${image}:${(all.find((t) => t.name === 'latest') || all[0]).name}`} />
           </div>
-          <div className="card-body">
-            {data?.tags && data.tags.length > 0 ? (
-              <div className="table-responsive">
-                <table className="table table-hover">
-                  <thead>
-                    <tr>
-                      <th>Tag</th>
-                      <th>Size</th>
-                      <th>Date Created</th>
-                      <th>Docker pull</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.tags.map((tag) => (
-                      <tr key={tag.name}>
-                        <td data-label="Tag">
-                          <span className="badge bg-primary">
-                            <i className="bi bi-tag me-1"></i>
-                            {tag.name}
-                          </span>
-                        </td>
-                        <td data-label="Size">{formatBytes(tag.size)}</td>
-                        <td data-label="Date Created">
-                          <small className="text-muted">
-                            <i className="bi bi-calendar3 me-1"></i>
-                            {formatDate(tag.created_at)}
-                          </small>
-                        </td>
-                        <td data-label="Docker pull">
-                          <div className="docker-pull-cell">
-                            <code className="docker-pull-row-cmd">{getDockerPullCmd(tag.name)}</code>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => handleCopyDockerPull(tag.name)}
-                              title="Copy docker pull command"
-                            >
-                              {copiedTag === tag.name ? <i className="bi bi-check2"></i> : <i className="bi bi-clipboard"></i>}
-                              {copiedTag === tag.name ? ' Copied' : ' Copy'}
-                            </button>
+          {visible.length === 0 && <p className="no-match">No tag matches “{search}”.</p>}
+          {visible.length > 0 && (
+            <div className="table-frame">
+              <table className="table">
+                <thead>
+                  <tr>
+                    {admin && (
+                      <th className="check">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all tags on this page"
+                          checked={selectedHere === visible.length}
+                          ref={(el) => { if (el) el.indeterminate = selectedHere > 0 && selectedHere < visible.length; }}
+                          disabled={busy}
+                          onChange={(e) => select(visible, e.target.checked)}
+                        />
+                      </th>
+                    )}
+                    <th>Tag</th>
+                    <th className="wide">Image</th>
+                    <th className="num wide">Size</th>
+                    <th className="wide">Pushed</th>
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody onMouseLeave={() => setHovered(null)}>
+                  {visible.map((tag) => {
+                    const shared = usage.get(tag.digest);
+                    const classes = [
+                      selected.has(tag.name) && 'is-selected',
+                      hovered === tag.digest && shared > 1 && 'is-same',
+                    ].filter(Boolean).join(' ');
+                    return (
+                      <tr key={tag.name} className={classes || undefined} onMouseEnter={() => setHovered(tag.digest)}>
+                        {admin && (
+                          <td className="check">
+                            <input type="checkbox" aria-label={`Select ${tag.name}`} checked={selected.has(tag.name)} disabled={busy} onChange={(e) => select([tag], e.target.checked)} />
+                          </td>
+                        )}
+                        <td>
+                          <div className="identity">
+                            <DigestMark digest={tag.digest} />
+                            <div>
+                              <span className="tag-name">{tag.name}</span>
+                              <small className="narrow">{formatBytes(tag.size)}, {timeAgo(tag.created_at)}{shared > 1 && `, shared by ${shared} tags`}</small>
+                            </div>
                           </div>
                         </td>
-                        <td data-label="Actions">
-                          <button
-                            onClick={() => handleDeleteTag(tag.name)}
-                            className="btn btn-sm btn-danger"
-                            title="Delete tag"
-                          >
-                            <i className="bi bi-trash"></i>
-                          </button>
+                        <td className="wide">
+                          <code className="digest" title={tag.digest}>{tag.digest?.slice(7, 19)}</code>
+                          {shared > 1 && <span className="shared" title={tagsOf(tag.digest).join(', ')}>{shared} tags</span>}
+                        </td>
+                        <td className="num wide">{formatBytes(tag.size)}</td>
+                        <td className="wide" title={formatDate(tag.created_at)}>{timeAgo(tag.created_at)}</td>
+                        <td className="actions">
+                          <CopyButton text={`docker pull ${image}:${tag.name}`} label={`Copy pull command for ${tag.name}`} />
+                          {admin && (
+                            <ActionMenu
+                              label={`Actions for ${tag.name}`}
+                              disabled={busy}
+                              items={[
+                                { label: 'Remove tag', hint: 'The image stays', icon: Tag, onSelect: () => removeTags([tag]) },
+                                { label: 'Delete image', hint: shared > 1 ? `With all ${shared} tags` : 'With its tag', icon: Trash2, danger: true, onSelect: () => deleteImages([tag]) },
+                              ]}
+                            />
+                          )}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-muted mb-0">No tags found for this repository.</p>
-            )}
-          </div>
-        </div>
-      </div>
-      
-      <Footer />
-    </div>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pageCount > 1 && (
+            <nav className="pager" aria-label="Tag pages">
+              <span className="muted">{currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + visible.length} of {matching.length}</span>
+              <Button size="small" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
+              <Button size="small" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>Next</Button>
+            </nav>
+          )}
+          {(selection.length > 0 || busy) && (
+            <div className="selection-bar" role="region" aria-label="Selected tags">
+              <strong aria-live="polite">{progress || `${selection.length} selected`}</strong>
+              <Button size="small" icon={Tag} disabled={busy} onClick={() => removeTags(selection)}>Remove tags</Button>
+              <Button size="small" variant="danger" icon={Trash2} busy={busy} onClick={() => deleteImages(selection)}>Delete images</Button>
+              <IconButton label="Clear selection" icon={X} disabled={busy} onClick={() => setSelected(new Set())} />
+            </div>
+          )}
+        </>
+      )}
+    </Shell>
   );
 }
 
 export default RepositoryPage;
-

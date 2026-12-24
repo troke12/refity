@@ -278,6 +278,17 @@ func (c *Cache) evictLocked() {
 	}
 }
 
+// Delete removes key's cached copy, if there is one.
+func (c *Cache) Delete(key string) {
+	name := c.nameOf(key)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if el, ok := c.items[name]; ok {
+		c.removeLocked(el)
+		_ = os.Remove(c.path(name))
+	}
+}
+
 // DropGroup removes every entry of group and cancels its in-progress fills (a deleted repository).
 func (c *Cache) DropGroup(group string) {
 	g := hashHex(group)

@@ -220,7 +220,10 @@ var (
 
 // goOCICopy writes the OCI digest copy of a manifest in the background, at most one goroutine per path:
 // during an outage each check can wait up to the acquire timeout, and every GET would otherwise add one.
-func goOCICopy(remotePath string, data []byte) {
+//
+// deletes is the repository's delete counter from before the manifest was read. If something was deleted
+// since, the copy is skipped: it could bring back a manifest that is meant to be gone.
+func goOCICopy(repo, remotePath string, data []byte, deletes int64) {
 	ociCopyMu.Lock()
 	if ociCopyInFlight[remotePath] {
 		ociCopyMu.Unlock()
@@ -244,7 +247,7 @@ func goOCICopy(remotePath string, data []byte) {
 		}()
 		ociCopyRuns.Add(1)
 		exists, err := objectExistsErr(ctx, remotePath)
-		if err != nil || exists {
+		if err != nil || exists || deleteCount(repo) != deletes {
 			return
 		}
 		_ = persistManifest(data, remotePath)
@@ -457,6 +460,7 @@ func watchSpoolHealth(ctx context.Context, sp *spool.Spool) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			pruneGCNotes()
 			if msg := spoolHealthWarning(sp.Stats()); msg != "" {
 				log.Print(msg)
 			}
@@ -711,6 +715,7 @@ func spoolHasRoom(size int64) bool {
 // persistBlob makes a digest-verified local file durable remotely. Returns "async" when spooled (the
 // upload continues in the background) or "sync" when it was uploaded before returning.
 func persistBlob(localPath, remotePath string, size int64, digest string) (string, error) {
+	touchObject(remotePath)
 	sp := blobSpool()
 	if (cfg == nil || !cfg.SFTPSyncUpload) && sp != nil {
 		if job, ok := sp.Lookup(remotePath); ok && job.Size == size {
@@ -851,9 +856,14 @@ func readManifest(ctx context.Context, remotePath string) ([]byte, error) {
 			return io.ReadAll(f)
 		}
 	}
+	deletes := deleteCount(repoOf(remotePath))
 	data, err := sftpDriver.GetContent(ctx, remotePath)
 	if err == nil && digestRef && rc != nil {
 		_ = rc.PutBytes(remotePath, data, path.Base(remotePath))
+		// Deleted while it was being read: do not keep serving it from the cache.
+		if deleteCount(repoOf(remotePath)) != deletes {
+			rc.Delete(remotePath)
+		}
 	}
 	return data, err
 }
@@ -903,6 +913,8 @@ func (d deadlineWriter) Write(p []byte) (int, error) {
 // serveBlob answers GET/HEAD for a blob. Local copies go through http.ServeContent (Range, HEAD, 416 for
 // free); remote ones are streamed with headers sent before the first byte is fetched.
 func serveBlob(w http.ResponseWriter, r *http.Request, remotePath, digest string) {
+	// Before looking for the blob: a client told that it exists will not upload it.
+	touchObject(remotePath)
 	if f, _, ok := openLocalBlob(remotePath); ok {
 		defer f.Close()
 		setBlobHeaders(w, digest)

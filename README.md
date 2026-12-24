@@ -27,6 +27,9 @@ Refity stores image blobs and manifests on any SFTP server (e.g. Hetzner Storage
 - Web UI + REST API (`/api/*`) with JWT auth
 - Multi-arch support (manifest lists)
 - Async upload (optional sync mode)
+- Delete tags and images, with garbage collection that can be previewed and scheduled
+- Tag rules: keep the newest images, protect tags, make tags immutable
+- Health check at `/healthz`
 
 ## Quick start
 
