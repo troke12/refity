@@ -129,6 +129,7 @@ func main() {
 
 	apiRouter := api.NewAPIRouter(regDriver, db, cfg)
 	regRouter := registry.NewRouterWithDeps(localDriver, regDriver, cfg, db, apiRouter.InvalidateDashboardCache)
+	registry.RunGCSchedule(db)
 
 	// Create main router
 	mainRouter := http.NewServeMux()

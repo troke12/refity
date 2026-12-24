@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"refity/backend/internal/config"
@@ -178,5 +179,21 @@ func TestDeleteOneWordRepositoryRemovesOnlyItsOwnFolders(t *testing.T) {
 	}
 	if !exists(t, srv, "registry/solo/unrelated") {
 		t.Fatal("deleting a one-word repository removed more than its own folders")
+	}
+}
+
+func TestDeleteArtifactValidatesInput(t *testing.T) {
+	h, _ := newDeleteEnv(t)
+	digest := "sha256:" + strings.Repeat("a", 64)
+	for _, target := range []string{
+		"/api/repositories/%252e%252e/artifacts/" + digest,
+		"/api/repositories/grp%2Fapp/artifacts/latest",
+		"/api/repositories/grp%2Fapp/artifacts/" + digest + "%2F..",
+	} {
+		rec := httptest.NewRecorder()
+		h.DeleteArtifactHandler(rec, httptest.NewRequest(http.MethodDelete, target, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("DELETE %s: %d, want 400", target, rec.Code)
+		}
 	}
 }

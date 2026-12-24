@@ -56,6 +56,7 @@ func NewAPIHandler(sftpDriver sftp.StorageDriver, db *database.Database, cfg *co
 
 type Tag struct {
 	Name      string    `json:"name"`
+	Digest    string    `json:"digest"`
 	Size      int64     `json:"size"`
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -392,24 +393,42 @@ func (h *APIHandler) DeleteTagHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete from database
-	err := h.db.DeleteImage(repo, tag)
+	// Storage first, then the database: a tag that only vanished from the UI could still be pulled.
+	err := registry.DeleteTag(r.Context(), h.db, repo, tag)
+	h.InvalidateDashboardCache()
 	if err != nil {
-		log.Printf("Failed to delete tag %s for repo %s: %v", tag, repo, err)
-		http.Error(w, "Failed to delete tag", http.StatusInternalServerError)
+		registry.WriteDeleteError(w, err)
 		return
 	}
-
-	// Invalidate cache
-	h.cacheMutex.Lock()
-	delete(h.cache, "dashboard")
-	h.cacheMutex.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("Tag %s deleted from repository %s", tag, repo),
 	})
+}
+
+// DeleteArtifactHandler deletes an image by digest, with every tag that points at it:
+// DELETE /api/repositories/{repo}/artifacts/{digest}
+func (h *APIHandler) DeleteArtifactHandler(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api/repositories/")
+	repo, digest, ok := strings.Cut(path, "/artifacts/")
+	if !ok || !registry.ValidateRepoName(repo) {
+		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
+		return
+	}
+	if !registry.ValidateDigest(digest) {
+		http.Error(w, "Invalid digest", http.StatusBadRequest)
+		return
+	}
+	tags, err := registry.DeleteArtifact(r.Context(), h.db, repo, digest)
+	h.InvalidateDashboardCache()
+	if err != nil {
+		registry.WriteDeleteError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "deleted_tags": tags})
 }
 
 // GetGroupsHandler returns all groups
@@ -553,6 +572,7 @@ func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *htt
 			}
 			tags = append(tags, Tag{
 				Name:      img.Tag,
+				Digest:    img.Digest,
 				Size:      img.Size,
 				CreatedAt: img.CreatedAt,
 			})
@@ -622,6 +642,7 @@ func (h *APIHandler) GetTagsByRepositoryHandler(w http.ResponseWriter, r *http.R
 		}
 		tags = append(tags, Tag{
 			Name:      img.Tag,
+			Digest:    img.Digest,
 			Size:      img.Size,
 			CreatedAt: img.CreatedAt,
 		})

@@ -24,6 +24,7 @@ function RepositoryPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copiedTag, setCopiedTag] = useState(null);
   const [isDeletingRepo, setIsDeletingRepo] = useState(false);
+  const [busyTag, setBusyTag] = useState(null);
 
   const loadData = async () => {
     try {
@@ -64,17 +65,44 @@ function RepositoryPage() {
 
   const fullRepoName = `${decodedGroup}/${decodedRepo}`;
 
-  const handleDeleteTag = async (tagName) => {
-    if (!window.confirm(`Are you sure you want to delete tag "${tagName}"?`)) {
+  // Tags of this repository that point at the same image as `tag`, itself included.
+  const tagsOfImage = (tag) => (data?.tags || []).filter((t) => t.digest === tag.digest).map((t) => t.name);
+
+  const deleteErrorMessage = (error) =>
+    error.response?.data?.errors?.[0]?.message || error.message;
+
+  const handleRemoveTag = async (tag) => {
+    if (busyTag) return;
+    if (!window.confirm(`Remove tag "${tag.name}"?\n\nOnly the tag is removed. The image stays in the registry and can still be pulled by digest. To remove the image itself, use "Delete image".`)) {
       return;
     }
-
+    setBusyTag(tag.name);
     try {
-      await repositoriesAPI.deleteTag(fullRepoName, tagName);
-      loadData();
+      await repositoriesAPI.deleteTag(fullRepoName, tag.name);
     } catch (error) {
-      console.error('Failed to delete tag:', error);
-      alert('Failed to delete tag');
+      console.error('Failed to remove tag:', error);
+      alert('Failed to remove tag: ' + deleteErrorMessage(error));
+    } finally {
+      setBusyTag(null);
+      loadData();
+    }
+  };
+
+  const handleDeleteImage = async (tag) => {
+    if (busyTag) return;
+    const tags = tagsOfImage(tag);
+    if (!window.confirm(`Delete this image and ${tags.length === 1 ? 'its tag' : `all ${tags.length} of its tags`}?\n\n${tags.join(', ')}\n\nIt can no longer be pulled. This cannot be undone.`)) {
+      return;
+    }
+    setBusyTag(tag.name);
+    try {
+      await repositoriesAPI.deleteArtifact(fullRepoName, tag.digest);
+    } catch (error) {
+      console.error('Failed to delete image:', error);
+      alert('Failed to delete image: ' + deleteErrorMessage(error));
+    } finally {
+      setBusyTag(null);
+      loadData();
     }
   };
 
@@ -158,6 +186,9 @@ function RepositoryPage() {
                             <i className="bi bi-tag me-1"></i>
                             {tag.name}
                           </span>
+                          <small className="d-block text-muted font-monospace mt-1" title={tag.digest}>
+                            {tag.digest?.slice(0, 19)}
+                          </small>
                         </td>
                         <td data-label="Size">{formatBytes(tag.size)}</td>
                         <td data-label="Date Created">
@@ -181,13 +212,26 @@ function RepositoryPage() {
                           </div>
                         </td>
                         <td data-label="Actions">
-                          <button
-                            onClick={() => handleDeleteTag(tag.name)}
-                            className="btn btn-sm btn-danger"
-                            title="Delete tag"
-                          >
-                            <i className="bi bi-trash"></i>
-                          </button>
+                          <div className="d-flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTag(tag)}
+                              disabled={busyTag !== null}
+                              className="btn btn-sm btn-outline-secondary text-nowrap"
+                              title="Remove only this tag; the image stays"
+                            >
+                              Remove tag
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteImage(tag)}
+                              disabled={busyTag !== null}
+                              className="btn btn-sm btn-danger text-nowrap"
+                              title="Delete the image and all its tags"
+                            >
+                              {busyTag === tag.name ? 'Working…' : 'Delete image'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

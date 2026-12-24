@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { dashboardAPI, ftpAPI } from '../services/api';
+import { dashboardAPI, ftpAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatTB } from '../utils/formatTB';
 
 import StatCard from '../components/StatCard';
 import CreateGroupModal from '../components/CreateGroupModal';
+import StorageCleanup from '../components/StorageCleanup';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import './Dashboard.css';
@@ -19,7 +20,7 @@ function Dashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const dashboardData = await dashboardAPI.get();
       setData(dashboardData);
@@ -29,7 +30,7 @@ function Dashboard() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, []);
 
   const loadFTPUsage = async () => {
     if (!ftpUsageEnabled) return;
@@ -179,6 +180,8 @@ function Dashboard() {
             )}
           </div>
         </div>
+
+        {isAdmin() && <StorageCleanup onCleaned={loadData} />}
       </div>
 
       <CreateGroupModal

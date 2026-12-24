@@ -100,6 +100,10 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// DELETE /api/repositories/{repo}/tags/{tag}
 			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteTagHandler)).ServeHTTP(w, req)
 			return
+		} else if strings.Contains(repoPath, "/artifacts/") && req.Method == http.MethodDelete {
+			// DELETE /api/repositories/{repo}/artifacts/{digest}
+			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteArtifactHandler)).ServeHTTP(w, req)
+			return
 		} else if req.Method == http.MethodDelete {
 			// DELETE /api/repositories/{repo}
 			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteRepositoryHandler)).ServeHTTP(w, req)
@@ -111,6 +115,23 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// it is deliberately not on any push or pull path.
 	if path == "/api/maintenance/audit-blobs" {
 		auth.AdminMiddleware(http.HandlerFunc(registry.AuditCorruptBlobsHandler)).ServeHTTP(w, req)
+		return
+	}
+
+	// Tag sync (admin only): reports, and with ?apply=true repairs, tags missing from the database.
+	if path == "/api/maintenance/sync-tags" {
+		auth.AdminMiddleware(registry.SyncTagsHandler(r.apiHandler.db, r.apiHandler.InvalidateDashboardCache)).ServeHTTP(w, req)
+		return
+	}
+
+	// Garbage collection (admin only): GET is the status, POST starts a run (report-only by default).
+	if path == "/api/maintenance/gc" {
+		auth.AdminMiddleware(registry.GCHandler(r.apiHandler.db)).ServeHTTP(w, req)
+		return
+	}
+
+	if path == "/api/maintenance/gc/schedule" {
+		auth.AdminMiddleware(registry.GCScheduleHandler(r.apiHandler.db)).ServeHTTP(w, req)
 		return
 	}
 

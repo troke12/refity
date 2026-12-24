@@ -88,6 +88,10 @@ export const repositoriesAPI = {
     const response = await api.delete(`/api/repositories/${encodeURIComponent(repoName)}/tags/${encodeURIComponent(tagName)}`);
     return response.data;
   },
+  deleteArtifact: async (repoName, digest) => {
+    const response = await api.delete(`/api/repositories/${encodeURIComponent(repoName)}/artifacts/${encodeURIComponent(digest)}`);
+    return response.data;
+  },
 };
 
 export const dashboardAPI = {
@@ -140,6 +144,34 @@ export const groupsAPI = {
     const response = await api.get(`/api/groups/${encodeURIComponent(groupName)}/repositories/${encodeURIComponent(repoName)}/tags`);
     return response.data;
   },
+};
+
+export const maintenanceAPI = {
+  gcStatus: async () => {
+    const response = await api.get('/api/maintenance/gc');
+    return response.data;
+  },
+  startGC: async ({ remove, untagged }) => {
+    const response = await api.post('/api/maintenance/gc', null, { params: { remove, untagged } });
+    return response.data;
+  },
+  gcSchedule: async () => {
+    const response = await api.get('/api/maintenance/gc/schedule');
+    return response.data;
+  },
+  saveGCSchedule: async (schedule) => {
+    const response = await api.put('/api/maintenance/gc/schedule', schedule);
+    return response.data;
+  },
+};
+
+// For hiding controls only: the server checks the role on every request.
+export const isAdmin = () => {
+  try {
+    return jwtDecode(localStorage.getItem('token')).role === 'admin';
+  } catch {
+    return false;
+  }
 };
 
 export const isAuthenticated = () => {
