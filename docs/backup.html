@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -110,21 +112,35 @@
             <h1>Backup &amp; restore</h1>
             <p class="docs-lead">Back up SFTP storage and the SQLite database, and restore them.</p>
           </header>
+      <p>Refity keeps two things: the images on the SFTP server and a small SQLite database (<code>refity.db</code>) with accounts, tokens, settings, push dates and the history.</p>
+      <h3 id="backup-database"><a class="anchor" href="docs/backup.html#backup-database" aria-label="Link to this section">#</a>Database backups</h3>
+      <p>Refity copies the database to the storage server every day, to <code>registry/.backup/</code>, and keeps the newest 7 copies. Under <strong>Storage &rsaquo; Backups</strong> you can change the time and the number, make a backup now, and download one. If a backup fails, Refity tries again after an hour; a <a href="docs/webhooks.html">webhook</a> can tell you about it.</p>
+      <p>The copies contain password hashes and webhook URLs and are not encrypted.</p>
+      <h3 id="backup-restore"><a class="anchor" href="docs/backup.html#backup-restore" aria-label="Link to this section">#</a>Restore the database</h3>
+      <p>Stop the backend, restore, and start it again. This also works on a new server that has only the compose file and the SFTP settings. Use the name of the backend service in your compose file:</p>
+      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash">docker compose stop refity-backend
+docker compose run --rm refity-backend ./server restore latest
+docker compose up -d</code></pre></div>
+      <p>To pick an older one, list them with <code>./server backups</code> and give its name instead of <code>latest</code>. The database that was there is kept beside the restored one.</p>
+      <p>After restoring an older backup:</p>
       <ul>
-        <li><strong>SFTP:</strong> Back up the entire Refity tree on SFTP (e.g. <code>registry/</code> and any other top-level path you use). Use your provider’s snapshot or <code>rsync</code> / <code>rclone</code> over SFTP.</li>
-        <li><strong>SQLite:</strong> Back up <code>refity.db</code> from the backend container or host volume. A simple copy is enough; for minimal downtime use <code>sqlite3 .backup</code> or run the copy during low traffic.</li>
-        <li><strong>Restore:</strong> Restore SFTP content and <code>refity.db</code> to the same paths, then restart Refity. Ensure SFTP credentials and paths match the original setup.</li>
+        <li>Tags pushed since then are in storage but not listed. <a href="docs/cleanup.html#cleanup-sync-tags"><code>sync-tags</code></a> adds them.</li>
+        <li>Tokens revoked and users deleted since then are back. Remove them again.</li>
       </ul>
+      <h3 id="backup-images"><a class="anchor" href="docs/backup.html#backup-images" aria-label="Link to this section">#</a>Images</h3>
+      <p>The images exist only on the SFTP server, and so do the database backups. To survive the loss of that server, copy the whole <code>registry/</code> folder somewhere else with your provider’s snapshots or with <code>rclone</code>.</p>
           <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/upgrading.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Upgrading</span></a><a class="pager-next" href="docs/usage.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Using the registry</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/backup.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>
-
-      <aside class="docs-otp" aria-hidden="true"></aside>
+      <aside class="docs-otp" aria-label="On this page">
+        <p class="side-title">On this page</p>
+        <ul class="otp-list"><li class="lvl3"><a href="docs/backup.html#backup-database">Database backups</a></li><li class="lvl3"><a href="docs/backup.html#backup-restore">Restore the database</a></li><li class="lvl3"><a href="docs/backup.html#backup-images">Images</a></li></ul>
+      </aside>
     </div>
   </main>
   <div class="rail" aria-hidden="true"></div>

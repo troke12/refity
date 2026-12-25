@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -117,14 +119,14 @@
         <li><strong>SFTP:</strong> Use <code>FTP_KNOWN_HOSTS</code> so the backend verifies the SFTP host key. Prefer a dedicated SFTP user with access only to the path used by Refity.</li>
         <li><strong>Persistence:</strong> Mount the directory that contains <code>refity.db</code> (and any temp storage) so data survives container restarts.</li>
         <li><strong>Shutdown:</strong> Set <code>stop_grace_period: 45s</code> on the backend. With Docker's default of 10 seconds, pushes in progress are cut off during a restart.</li>
-        <li><strong>Monitoring:</strong> <code>/healthz</code> answers without login and is proxied by the frontend.</li>
-        <li><strong>Accounts:</strong> Give CI an <code>admin</code> account for pushes; regular users can only pull.</li>
+        <li><strong>Monitoring:</strong> <code>/healthz</code> answers without login and is proxied by the frontend. A <a href="docs/webhooks.html">webhook</a> for problems tells you when the storage is out of reach or a backup fails.</li>
+        <li><strong>Accounts:</strong> Give every build server and every machine that pulls its own <a href="docs/access.html#access-tokens">access token</a>. Keep admin accounts for people.</li>
       </ul>
           <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/configuration.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Configuration</span></a><a class="pager-next" href="docs/upgrading.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Upgrading</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/production.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>

@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html" aria-current="page" class="active">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -113,15 +115,16 @@
       <h3 id="cleanup-run"><a class="anchor" href="docs/cleanup.html#cleanup-run" aria-label="Link to this section">#</a>Free unused storage</h3>
       <p>Deleting a tag or image does not delete its layers, because other images may share them. The garbage collection finds the layers and manifests that nothing needs any more and deletes them.</p>
       <ol>
-        <li>Open <strong>Cleanup</strong> in the web UI (admin only) and start a preview. It shows what would be deleted and how much space that frees. Nothing is deleted yet.</li>
+        <li>Open <strong>Storage &rsaquo; Cleanup</strong> in the web UI (admin only) and start a preview. It shows what would be deleted and how much space that frees. Nothing is deleted yet.</li>
         <li>If the preview looks right, run the cleanup. It works in the background, one repository after the other, so you can leave the page.</li>
       </ol>
-      <p>On SFTP storage every file costs a round trip, so a large registry can take a while. The registry stays usable during a run.</p>
+      <p>The registry stays usable during a run.</p>
       <h3 id="cleanup-kept"><a class="anchor" href="docs/cleanup.html#cleanup-kept" aria-label="Link to this section">#</a>What is always kept</h3>
       <ul>
         <li>Everything a tag needs, including all platforms of a multi-arch image.</li>
         <li>Anything pushed, pulled or asked about within the last 24 hours.</li>
         <li>Every file of a repository with a manifest that cannot be read. The repository is skipped and reported.</li>
+        <li>Everything in the <a href="docs/usage.html#usage-trash">trash</a>.</li>
         <li>Images without a tag, unless you choose to include them.</li>
       </ul>
       <h3 id="cleanup-schedule"><a class="anchor" href="docs/cleanup.html#cleanup-schedule" aria-label="Link to this section">#</a>Schedule</h3>
@@ -129,6 +132,7 @@
       <h3 id="cleanup-tag-rules"><a class="anchor" href="docs/cleanup.html#cleanup-tag-rules" aria-label="Link to this section">#</a>Tag rules</h3>
       <ul>
         <li><strong>Keep the newest N images:</strong> a cleanup removes older images with their tags, per repository. Images pushed within the last 24 hours stay, and so do images whose push time is unknown. Off by default.</li>
+        <li><strong>Recently pulled images:</strong> keeps images pulled within a number of days, even when they are older than the newest N. Off by default. Pulls are counted since v1.5.0, so give the count some time first.</li>
         <li><strong>Protected tags:</strong> a cleanup never removes them. <code>latest</code> is protected by default.</li>
         <li><strong>Excluded repositories:</strong> not subject to the limit.</li>
         <li><strong>Immutable tags:</strong> cannot be pushed again with other content, and cannot be deleted on their own. Deleting the whole repository is still possible.</li>
@@ -141,11 +145,11 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" https://registry.example.com/a
 # Restore the missing entries of one repository
 curl -s -X POST -H "Authorization: Bearer $TOKEN" "https://registry.example.com/api/maintenance/sync-tags?repository=myteam/myapp&amp;apply=true"</code></pre></div>
       <p>Without <code>repository</code> it covers everything, which can take longer than your proxy allows. The command never deletes anything and can be repeated.</p>
-          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/usage.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Using the registry</span></a><a class="pager-next" href="docs/architecture.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Architecture</span></a></nav>
+          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/access.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Access tokens &amp; users</span></a><a class="pager-next" href="docs/webhooks.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Webhooks</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/cleanup.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>

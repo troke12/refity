@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -114,11 +116,12 @@
         <li><strong>Push fails with <code>repository name must include a group prefix</code>:</strong> Push to <code>group/repo:tag</code>, not <code>repo:tag</code>.</li>
         <li><strong>Push fails with <code>409</code>:</strong> The tag is immutable by the <a href="docs/cleanup.html#cleanup-tag-rules">tag rules</a>. Push another tag, or change the rules.</li>
         <li><strong>Push fails with <code>MANIFEST_BLOB_UNKNOWN</code>:</strong> A cleanup removed a layer while the push was running. Push again.</li>
-        <li><strong>Storage does not shrink after deleting tags:</strong> Run a <a href="docs/cleanup.html">storage cleanup</a>. Layers used within the last 24 hours are kept.</li>
+        <li><strong>Storage does not shrink after deleting tags:</strong> Run a <a href="docs/cleanup.html">storage cleanup</a>. Layers used within the last 24 hours are kept, and so are images in the <a href="docs/usage.html#usage-trash">trash</a>.</li>
+        <li><strong>Deleting a repository fails with <code>409</code>:</strong> Its images are still being uploaded to the storage server. Try again in a few minutes.</li>
         <li><strong>Cannot connect to SFTP:</strong> Check <code>FTP_HOST</code>, <code>FTP_PORT</code>, firewall, and credentials. For Hetzner Storage Box use port <code>23</code> if required. If using <code>FTP_KNOWN_HOSTS</code>, ensure the file is correct and mounted.</li>
         <li><strong>Dashboard shows wrong total images or size:</strong> Dashboard is cached. Push invalidates the cache; if you changed data outside Refity, restart the backend or wait for cache expiry.</li>
         <li><strong>Tag size shows as very small (e.g. few KB):</strong> For manifest lists, size is computed from sub-manifests’ layers. If a sub-manifest is missing on SFTP or fetch fails, that part is skipped; check backend logs and SFTP layout.</li>
-        <li><strong>Push fails with <code>denied: requested access to the resource is denied</code> (403):</strong> The account is not an admin. Only admins can push; use an admin account for CI.</li>
+        <li><strong>Push fails with <code>denied: requested access to the resource is denied</code> (403):</strong> The account is not an admin, or the <a href="docs/access.html#access-tokens">access token</a> may only pull or does not cover this repository. The message says which.</li>
         <li><strong><code>429 Too Many Requests</code> on login:</strong> The client IP hit the login limit. Wait 5 minutes. If unrelated clients are blocked together, the backend sees your proxy instead of the client: configure <code>trusted_proxies</code> on your proxy and <code>TRUSTED_PROXIES</code> on the backend.</li>
         <li><strong>Backend fails with <code>permission denied</code> after upgrading:</strong> The backend runs as uid <code>10001</code>. Make mounted files such as <code>known_hosts</code> readable (e.g. <code>chmod 644</code>).</li>
         <li><strong>Forgot the initial admin password:</strong> Read <code>/app/data/initial-admin-password</code> in the backend container. The file is only written when the database is first created.</li>
@@ -128,7 +131,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/troubleshooting.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>

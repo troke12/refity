@@ -86,7 +86,7 @@
           <div class="plate">
             <h1 id="hero-h">The first and only Docker registry with <em>SFTP</em> storage.</h1>
             <p class="lead">Harbor, Nexus and the standard Docker Registry keep images on local disk or cloud object storage. Refity stores every layer and manifest on your SFTP server. Your storage, your rules.</p>
-            <div class="plate-foot"><span class="tag">Open source &middot; v1.4.0</span><span class="barcode" aria-hidden="true"></span></div>
+            <div class="plate-foot"><span class="tag">Open source &middot; v1.5.0</span><span class="barcode" aria-hidden="true"></span></div>
           </div>
           <div class="cmd">
             <div class="cmd-head"><span class="tag">Quick start</span><button class="copy" type="button" data-copy="qs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="label">Copy</span></button></div>
@@ -160,7 +160,7 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
           <li><span class="swatch" aria-hidden="true"></span><h3>SFTP backend</h3><p>Every blob and manifest on your SFTP server. No proprietary storage: Hetzner, a VPS, or any SFTP.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Docker v2 API</h3><p>Standard <code>docker push</code> and <code>docker pull</code>. Works with the Docker CLI and CI.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Web UI</h3><p>Browse groups, list tags, copy pull commands. Responsive and simple.</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Accounts &amp; roles</h3><p>Revocable sessions, admin-only push, login rate limits. Optional Hetzner usage dashboard; works without it.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Accounts &amp; roles</h3><p>Access tokens per machine, revocable sessions, login rate limits. Optional Hetzner usage dashboard; works without it.</p></li>
         </ul>
         <p class="after-steps"><a href="features.html" class="btn btn-label">See all features<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
       </div>
@@ -176,7 +176,7 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
         <ol class="steps">
           <li><h3>Deploy</h3><p>Run Refity and point it at your SFTP server.</p></li>
           <li><h3>Create groups</h3><p>In the web UI, e.g. <code>myteam</code>, or let the first push create them.</p></li>
-          <li><h3>Push</h3><p><code>docker login</code> as an admin, then <code>docker push</code> to <code>your-registry/myteam/app</code>.</p></li>
+          <li><h3>Push</h3><p><code>docker login</code> with an access token, then <code>docker push</code> to <code>your-registry/myteam/app</code>.</p></li>
           <li><h3>Pull</h3><p>From anywhere, with any account. List tags and copy commands in the UI.</p></li>
         </ol>
         <p class="after-steps"><a href="docs.html" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Full documentation</a></p>

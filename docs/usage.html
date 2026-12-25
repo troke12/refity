@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html" aria-current="page" class="active">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -113,13 +115,13 @@
       <h3 id="usage-push-an-image"><a class="anchor" href="docs/usage.html#usage-push-an-image" aria-label="Link to this section">#</a>Push an image</h3>
       <ol>
         <li>Choose a group, e.g. <code>myteam</code>. The group is created automatically on the first push; you can also create it in the web UI.</li>
-        <li>Log in with an <strong>admin</strong> account: <code>docker login localhost:5000</code>. Only admins can push.</li>
+        <li>Log in: <code>docker login localhost:5000</code>. Pushing needs an admin account or an <a href="docs/access.html#access-tokens">access token</a> that may push.</li>
         <li>Tag your image: <code>docker tag myimage localhost:5000/myteam/myimage:latest</code></li>
         <li>Push: <code>docker push localhost:5000/myteam/myimage:latest</code></li>
       </ol>
       <p>If your registry is behind a domain, replace <code>localhost:5000</code> with your registry host and configure Docker (insecure registry or HTTPS).</p>
       <h3 id="usage-pull-an-image"><a class="anchor" href="docs/usage.html#usage-pull-an-image" aria-label="Link to this section">#</a>Pull an image</h3>
-      <p><code>docker login your-registry</code> with any Refity account, then <code>docker pull your-registry/myteam/myimage:latest</code></p>
+      <p><code>docker login your-registry</code> with any Refity account or an <a href="docs/access.html#access-tokens">access token</a>, then <code>docker pull your-registry/myteam/myimage:latest</code></p>
       <p>You can copy the exact <code>docker pull</code> command from the web UI for each tag.</p>
       <h3 id="usage-delete-tag-or-repository"><a class="anchor" href="docs/usage.html#usage-delete-tag-or-repository" aria-label="Link to this section">#</a>Delete a tag, image or repository</h3>
       <p>Only admins can delete. In the web UI, each tag offers two actions:</p>
@@ -128,26 +130,39 @@
         <li><strong>Delete image</strong> drops the image and every tag that points at it. It is refused while a tagged multi-arch image in the repository needs it.</li>
       </ul>
       <p>You can select several tags at once. Registry clients can use <code>DELETE /v2/&lt;name&gt;/manifests/&lt;tag or digest&gt;</code> for the same two actions.</p>
-      <p>Neither action frees the layers right away, because other images may share them. The <a href="docs/cleanup.html">storage cleanup</a> does that.</p>
-      <p>Deleting a repository asks for its name, removes its data from SQLite and deletes the repository folder on SFTP. Only repositories known to Refity can be deleted, and the backend refuses any delete outside <code>registry/</code>.</p>
+      <p>Neither action frees the layers right away, because other images may share them. The <a href="docs/cleanup.html">storage cleanup</a> does that, once the image has left the trash.</p>
+      <p>Deleting a repository asks for its name and moves the repository to the trash. It is refused with <code>409</code> while images are still being uploaded to the storage server. Deleting a group deletes its repositories first, one after the other. Only repositories known to Refity can be deleted, and the backend refuses any delete outside <code>registry/</code>.</p>
+      <h3 id="usage-trash"><a class="anchor" href="docs/usage.html#usage-trash" aria-label="Link to this section">#</a>Restore something from the trash</h3>
+      <p>Deleted tags, images and repositories can no longer be pulled, but stay under <strong>Storage &rsaquo; Trash</strong> for 7 days. Restore them there with one click. Until then they still use space.</p>
+      <ul>
+        <li>The number of days is set on the same page. 0 switches the trash off. It applies to what is deleted from then on.</li>
+        <li>If a tag was pushed again in the meantime, the newer one wins. If a repository with the same name exists again, delete that one first.</li>
+        <li>Images removed by a storage cleanup do not go to the trash.</li>
+      </ul>
+      <h3 id="usage-move-tag"><a class="anchor" href="docs/usage.html#usage-move-tag" aria-label="Link to this section">#</a>Promote or roll back</h3>
+      <p>To make <code>prod</code> use another image of the same repository, open the actions of a tag, choose <strong>Point a tag here</strong> and enter <code>prod</code>. Nothing is pulled or pushed, and the image that <code>prod</code> had before stays in the repository. Servers get the new image the next time they pull the tag. Immutable tags cannot be moved.</p>
+      <h3 id="usage-image-details"><a class="anchor" href="docs/usage.html#usage-image-details" aria-label="Link to this section">#</a>Look inside an image</h3>
+      <p>Click a tag to see its layers with their sizes and build steps, the start command, environment, ports, labels, platforms, and how often it was pulled. If the image has the label <code>org.opencontainers.image.revision</code>, the Git commit is shown too, with a link when <code>org.opencontainers.image.source</code> points at GitHub, GitLab or Codeberg.</p>
+      <p>To compare two images, select two tags and choose <strong>Compare</strong>. The page shows the size difference, what a server has to download, and which layers, variables and labels changed.</p>
+      <p>Pulls are counted since v1.5.0.</p>
       <h3 id="usage-docker-daemon-insecure-registry"><a class="anchor" href="docs/usage.html#usage-docker-daemon-insecure-registry" aria-label="Link to this section">#</a>Docker daemon: insecure registry</h3>
       <p>If your registry is HTTP (no TLS), configure the Docker daemon to allow it. Edit <code>/etc/docker/daemon.json</code> (Linux) or Docker Desktop settings:</p>
       <div class="codeblock"><div class="codeblock-head"><span>JSON</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-json">{
   "insecure-registries": ["localhost:5000"]
 }</code></pre></div>
       <p>Replace <code>localhost:5000</code> with your registry host:port. Restart Docker after changing.</p>
-          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/backup.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Backup &amp; restore</span></a><a class="pager-next" href="docs/cleanup.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Storage cleanup</span></a></nav>
+          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/backup.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Backup &amp; restore</span></a><a class="pager-next" href="docs/access.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Access tokens &amp; users</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/usage.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>
 
       <aside class="docs-otp" aria-label="On this page">
         <p class="side-title">On this page</p>
-        <ul class="otp-list"><li class="lvl3"><a href="docs/usage.html#usage-push-an-image">Push an image</a></li><li class="lvl3"><a href="docs/usage.html#usage-pull-an-image">Pull an image</a></li><li class="lvl3"><a href="docs/usage.html#usage-delete-tag-or-repository">Delete a tag, image or repository</a></li><li class="lvl3"><a href="docs/usage.html#usage-docker-daemon-insecure-registry">Docker daemon: insecure registry</a></li></ul>
+        <ul class="otp-list"><li class="lvl3"><a href="docs/usage.html#usage-push-an-image">Push an image</a></li><li class="lvl3"><a href="docs/usage.html#usage-pull-an-image">Pull an image</a></li><li class="lvl3"><a href="docs/usage.html#usage-delete-tag-or-repository">Delete a tag, image or repository</a></li><li class="lvl3"><a href="docs/usage.html#usage-trash">Restore something from the trash</a></li><li class="lvl3"><a href="docs/usage.html#usage-move-tag">Promote or roll back</a></li><li class="lvl3"><a href="docs/usage.html#usage-image-details">Look inside an image</a></li><li class="lvl3"><a href="docs/usage.html#usage-docker-daemon-insecure-registry">Docker daemon: insecure registry</a></li></ul>
       </aside>
     </div>
   </main>

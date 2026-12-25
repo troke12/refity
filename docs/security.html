@@ -81,7 +81,9 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -112,6 +114,8 @@
           </header>
       <ul>
         <li><strong>Roles:</strong> Every account can pull. Pushing, deleting and managing groups and repositories require the <code>admin</code> role, on both <code>/v2/</code> and the web API.</li>
+        <li><strong>Access tokens:</strong> Machines should use an <a href="docs/access.html#access-tokens">access token</a>, limited to the repositories they need, instead of an account. Only a SHA-256 hash is stored.</li>
+        <li><strong>Backups:</strong> The database backups on the storage server contain password hashes and webhook URLs and are not encrypted. Whoever can read the storage can read them.</li>
         <li><strong>JWT:</strong> Set <code>JWT_SECRET</code> (32+ characters) or keep the generated <code>&lt;data&gt;/jwt-secret</code> private. Tokens last 24 h, are checked against the user on every request, and are revoked on logout or password change.</li>
         <li><strong>Brute force:</strong> Web logins are limited to 10 failures and registry logins to 20 failures per client IP per 5 minutes. Set <code>TRUSTED_PROXIES</code> so the real client IP is used.</li>
         <li><strong>Passwords:</strong> 12–72 bytes, stored with bcrypt. The initial admin password is written to a <code>0600</code> file, never to logs.</li>
@@ -126,7 +130,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/security.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.4.0</span>
+            <span class="ver">Refity v1.5.0</span>
           </footer>
         </article>
       </div>
