@@ -26,12 +26,15 @@ type TagPolicy struct {
 	ExcludedRepositories []string `json:"excluded_repositories"`
 	// ImmutableTags cannot be pushed again with other content, nor deleted.
 	ImmutableTags []string `json:"immutable_tags"`
+	// KeepPulledDays: a cleanup leaves images alone that were pulled within this many days. 0 ignores pulls.
+	KeepPulledDays int `json:"keep_pulled_days"`
 }
 
 const (
 	tagPolicyKey     = "tag_policy"
 	maxKeepLast      = 10000
 	maxPolicyEntries = 100
+	maxPulledDays    = 3650
 )
 
 // ErrTagImmutable: the tag rules forbid changing or deleting this tag.
@@ -63,6 +66,9 @@ func (p *TagPolicy) normalize() error {
 	if p.KeepLast < 0 || p.KeepLast > maxKeepLast {
 		return fmt.Errorf("keep_last must be between 0 (keep everything) and %d", maxKeepLast)
 	}
+	if p.KeepPulledDays < 0 || p.KeepPulledDays > maxPulledDays {
+		return fmt.Errorf("keep_pulled_days must be between 0 (off) and %d", maxPulledDays)
+	}
 	for _, list := range []*[]string{&p.ProtectedTags, &p.ExcludedRepositories, &p.ImmutableTags} {
 		out := []string{}
 		for _, s := range *list {
@@ -89,6 +95,15 @@ func matchesAny(patterns []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// recentlyPulled reports whether one of the digests was pulled within the last KeepPulledDays.
+func (p TagPolicy) recentlyPulled(pulls map[string]database.Pull, digests ...string) bool {
+	if p.KeepPulledDays <= 0 {
+		return false
+	}
+	last := PullsOf(pulls, digests...).LastAt
+	return time.Since(last) < time.Duration(p.KeepPulledDays)*24*time.Hour
 }
 
 func (p TagPolicy) immutable(tag string) bool { return matchesAny(p.ImmutableTags, tag) }
@@ -145,7 +160,8 @@ func (im *expiredImage) releases() []string {
 
 // expired applies KeepLast to one repository. tags is what storage has. The database only contributes
 // push times: an image with a tag whose time is not known for sure is kept and does not count.
-func (p TagPolicy) expired(repo string, tags map[string][]byte, rows []*database.Image, now time.Time) []*expiredImage {
+// Images that pulled says are still in use stay too, but take one of the KeepLast places like any other.
+func (p TagPolicy) expired(repo string, tags map[string][]byte, rows []*database.Image, now time.Time, pulled func(digests ...string) bool) []*expiredImage {
 	if p.KeepLast <= 0 || matchesAny(p.ExcludedRepositories, repo) {
 		return nil
 	}
@@ -201,7 +217,7 @@ func (p TagPolicy) expired(repo string, tags map[string][]byte, rows []*database
 	})
 	var out []*expiredImage
 	for i, im := range ranked {
-		if i >= p.KeepLast && !im.kept && now.Sub(im.pushed) >= gcMinAge {
+		if i >= p.KeepLast && !im.kept && now.Sub(im.pushed) >= gcMinAge && !pulled(im.releases()...) {
 			out = append(out, &im.expiredImage)
 		}
 	}
@@ -266,6 +282,7 @@ func TagPolicyHandler(d *database.Database) http.HandlerFunc {
 			}
 			if err == nil {
 				log.Printf("[POLICY] Tag rules changed: %s", b)
+				Record(r.Context(), d, Event{Action: ActionChangeSetting, Target: "tag rules"})
 			}
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

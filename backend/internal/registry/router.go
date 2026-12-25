@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"refity/backend/internal/auth"
@@ -41,7 +42,8 @@ func isWriteRequest(r *http.Request) bool {
 
 // basicAuth authenticates every /v2/ request and authorizes it: any user may pull, only admins may
 // push. Without the role check every account could push or overwrite any tag of any repository and
-// create groups, which the web API reserves for admins.
+// create groups, which the web API reserves for admins. An access token takes the place of the
+// password and has its own rights (see authorizeToken).
 func basicAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ip := netutil.ClientIP(r)
@@ -54,6 +56,16 @@ func basicAuth(next http.HandlerFunc) http.HandlerFunc {
 		username, password, ok := r.BasicAuth()
 		if !ok || db == nil {
 			unauthorized(w, "authentication required")
+			return
+		}
+		if t, ok := findToken(password); ok {
+			if message := authorizeToken(t, r); message != "" {
+				registryError(w, "DENIED", message, http.StatusForbidden)
+				return
+			}
+			noteTokenUse(t, ip)
+			ctx := auth.WithActor(r.Context(), auth.Actor{Name: t.Name, Kind: auth.ActorToken, IP: ip})
+			next(w, r.WithContext(context.WithValue(ctx, tokenScopeKey{}, []string(t.Repositories))))
 			return
 		}
 		user, err := db.GetUserByUsername(username)
@@ -71,7 +83,7 @@ func basicAuth(next http.HandlerFunc) http.HandlerFunc {
 			registryError(w, "DENIED", "push requires an admin account", http.StatusForbidden)
 			return
 		}
-		next(w, r)
+		next(w, r.WithContext(auth.WithActor(r.Context(), auth.Actor{Name: user.Username, Kind: auth.ActorUser, IP: ip})))
 	}
 }
 

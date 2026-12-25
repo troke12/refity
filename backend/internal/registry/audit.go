@@ -208,6 +208,9 @@ func auditBlobs(ctx context.Context, repo string, remove bool, progress func(don
 			if strings.Contains(name, ".uploading-") {
 				continue // leftover temp file, not an object
 			}
+			if dir == "registry" && strings.HasPrefix(name, ".") {
+				continue // the trash and the backups, see trash.go and backup.go
+			}
 			full := dir + "/" + name
 			if isDigestPath(name) {
 				if cur.blobs && !queued[full] {

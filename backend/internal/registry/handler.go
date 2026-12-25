@@ -21,6 +21,7 @@ import (
 	"time"
 
 	godigest "github.com/opencontainers/go-digest"
+	"refity/backend/internal/auth"
 	"refity/backend/internal/database"
 	"refity/backend/internal/driver/sftp"
 )
@@ -544,6 +545,70 @@ func handleBlobDownload(w http.ResponseWriter, r *http.Request, path string) {
 	serveBlob(w, r, blobPath, blobPart)
 }
 
+// manifestStoreError: the manifest was accepted but could not be written.
+type manifestStoreError struct{ error }
+
+func (e *manifestStoreError) Unwrap() error { return e.error }
+
+// storeManifest writes a manifest under a tag or digest and, for a tag, its database row. The caller has
+// called protectReferences for it. With wait the row is written before this returns; a push does not wait
+// for it. e, if set, is completed and recorded once the tag is in place.
+func storeManifest(ctx context.Context, d *database.Database, name, ref string, manifest []byte, wait bool, e *Event) error {
+	digest := godigest.FromBytes(manifest).String()
+	isTag := !strings.HasPrefix(ref, "sha256:")
+	if isTag {
+		unlock, err := lockImmutableTag(ctx, d, name, ref, digest)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	// After protectReferences: a cleanup that releases these from now on sees its notes and backs off.
+	if d != nil {
+		own := manifestDigests(manifest)
+		if err := d.ClearReleased(name, append(childManifests(manifest), own[:]...)); err != nil {
+			return err
+		}
+	}
+	// Taken before anything is stored, so a delete that overlaps this push is noticed.
+	deletes := deleteCount(name)
+	tagPath, digestPath := manifestPathOf(name, ref), manifestPathOf(name, digest)
+	if cfg != nil && cfg.SFTPSyncUpload {
+		if err := uploadManifestToSFTP(ctx, tagPath, digestPath, manifest); err != nil {
+			return &manifestStoreError{err}
+		}
+	} else {
+		// Spooled durably before answering, so a pull right after the push finds the tag locally.
+		for _, p := range []string{tagPath, digestPath} {
+			if err := persistManifest(manifest, p); err != nil {
+				return &manifestStoreError{err}
+			}
+		}
+	}
+	// One database row per tag; docker pushes the manifest by digest first, which gets none.
+	if d == nil || !isTag {
+		return nil
+	}
+	actor := auth.ActorFrom(ctx)
+	save := func(ctx context.Context) {
+		if err := saveImageToDatabase(ctx, name, ref, manifest, deletes); err != nil {
+			log.Printf("Failed to save image to database: %v", err)
+		}
+		if e != nil {
+			e.Repository, e.Target, e.Digest = name, ref, digest
+			if img, err := d.GetImage(name, ref); err == nil {
+				e.Size = img.Size
+			}
+			Record(auth.WithActor(ctx, actor), d, *e)
+		}
+	}
+	// Tracked, so a shutdown right after the push waits for the row instead of losing it.
+	if wait || !goBackground(save) {
+		save(context.WithoutCancel(ctx))
+	}
+	return nil
+}
+
 func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 	name := strings.TrimPrefix(strings.TrimSuffix(strings.Split(path, "/manifests/")[0], "/"), "/")
 	if !validateRepoName(name) {
@@ -643,70 +708,27 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 				return
 			}
 		}
+		var e *Event
 		if !strings.HasPrefix(ref, "sha256:") {
-			unlock, err := lockImmutableTag(context.TODO(), db, name, ref, godigest.FromBytes(manifest).String())
-			if errors.Is(err, ErrTagImmutable) {
-				registryError(w, "DENIED", err.Error(), http.StatusConflict)
-				return
-			}
-			if err != nil {
-				storageUnavailable(w, r, err)
-				return
-			}
-			defer unlock()
+			e = &Event{Action: ActionPush}
 		}
-		// After protectReferences: a cleanup that releases these from now on sees its notes and backs off.
-		if db != nil {
-			own := manifestDigests(manifest)
-			if err := db.ClearReleased(name, append(childManifests(manifest), own[:]...)); err != nil {
-				storageUnavailable(w, r, err)
-				return
-			}
-		}
-		// Taken before anything is stored, so a delete that overlaps this push is noticed.
-		deletes := deleteCount(name)
-		// Hitung digest manifest
-		manifestDigest := godigest.FromBytes(manifest)
-		digestStr := manifestDigest.String()
-
-		manifestDigestPath := fmt.Sprintf("registry/%s/manifests/%s", name, digestStr)
-		manifestDigestPath = strings.TrimLeft(manifestDigestPath, "/")
-
-		ctx := context.TODO()
-		if cfg != nil && cfg.SFTPSyncUpload {
-			if err := uploadManifestToSFTP(ctx, manifestPath, manifestDigestPath, manifest); err != nil {
-				log.Printf("handleManifest (sync): SFTP upload failed: %v", err)
-				w.WriteHeader(http.StatusInternalServerError)
-				w.Write([]byte("Failed to upload manifest to storage: " + err.Error()))
-				return
-			}
-		} else {
-			// Spooled durably before answering, so a pull right after the push finds the tag locally.
-			for _, p := range []string{manifestPath, manifestDigestPath} {
-				if err := persistManifest(manifest, p); err != nil {
-					log.Printf("handleManifest: persisting %s failed: %v", p, err)
-					w.WriteHeader(http.StatusInternalServerError)
-					w.Write([]byte("Failed to upload manifest to storage: " + err.Error()))
-					return
-				}
-			}
+		err = storeManifest(context.WithoutCancel(r.Context()), db, name, ref, manifest, false, e)
+		var failed *manifestStoreError
+		switch {
+		case errors.Is(err, ErrTagImmutable):
+			registryError(w, "DENIED", err.Error(), http.StatusConflict)
+			return
+		case errors.As(err, &failed):
+			log.Printf("handleManifest: storing %s:%s failed: %v", name, ref, err)
+			w.WriteHeader(http.StatusInternalServerError)
+			w.Write([]byte("Failed to upload manifest to storage: " + err.Error()))
+			return
+		case err != nil:
+			storageUnavailable(w, r, err)
+			return
 		}
 
-		// Save image metadata to database only for real tags (not digest refs like sha256:...)
-		// Docker pushes manifest by digest first, then by tag; we only want one row per tag.
-		if db != nil && !strings.HasPrefix(ref, "sha256:") {
-			save := func(ctx context.Context) {
-				if err := saveImageToDatabase(ctx, name, ref, manifest, deletes); err != nil {
-					log.Printf("Failed to save image to database: %v", err)
-				}
-			}
-			// Tracked, so a shutdown right after the push waits for the row instead of losing it.
-			if !goBackground(save) {
-				save(context.TODO())
-			}
-		}
-
-		w.Header().Set("Docker-Content-Digest", manifestDigest.String())
+		w.Header().Set("Docker-Content-Digest", godigest.FromBytes(manifest).String())
 		w.WriteHeader(http.StatusCreated)
 		w.Write([]byte("Manifest uploaded"))
 	case http.MethodGet, http.MethodHead:
@@ -792,6 +814,9 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 		if manifestDigest != storedDigest {
 			goOCICopy(name, ociDigestPath, manifest, deletes)
 		}
+		if r.Method == http.MethodGet {
+			notePull(db, name, storedDigest.String())
+		}
 		w.WriteHeader(http.StatusOK)
 		w.Write(manifest)
 	case http.MethodDelete:
@@ -821,7 +846,7 @@ func handleCatalog(w http.ResponseWriter, r *http.Request) {
 	last := q.Get("last")
 	repos := []string{}
 	for _, n := range names {
-		if n > last {
+		if n > last && visible(r.Context(), n) {
 			repos = append(repos, n)
 		}
 	}

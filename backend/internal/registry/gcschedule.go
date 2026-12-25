@@ -152,6 +152,7 @@ func GCScheduleHandler(d *database.Database) http.HandlerFunc {
 			}
 			if err = saveGCSchedule(d, s); err == nil {
 				log.Printf("[GC] Schedule changed: every %d day(s) (0 = off), untagged=%v", s.IntervalDays, s.Untagged)
+				Record(r.Context(), d, Event{Action: ActionChangeSetting, Target: "cleanup schedule"})
 			}
 		}
 		if err != nil {

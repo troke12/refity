@@ -105,6 +105,14 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// DELETE /api/repositories/{repo}/tags/{tag}
 			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteTagHandler)).ServeHTTP(w, req)
 			return
+		} else if strings.Contains(repoPath, "/tags/") && req.Method == http.MethodPut {
+			// PUT /api/repositories/{repo}/tags/{tag}
+			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.MoveTagHandler)).ServeHTTP(w, req)
+			return
+		} else if strings.Contains(repoPath, "/images/") && req.Method == http.MethodGet {
+			// GET /api/repositories/{repo}/images/{tag or digest}
+			auth.JWTMiddleware(http.HandlerFunc(r.apiHandler.ImageHandler)).ServeHTTP(w, req)
+			return
 		} else if strings.Contains(repoPath, "/artifacts/") && req.Method == http.MethodDelete {
 			// DELETE /api/repositories/{repo}/artifacts/{digest}
 			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteArtifactHandler)).ServeHTTP(w, req)
@@ -143,6 +151,28 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if path == "/api/maintenance/tag-policy" {
 		auth.AdminMiddleware(registry.TagPolicyHandler(r.apiHandler.db)).ServeHTTP(w, req)
 		return
+	}
+
+	for _, route := range []struct {
+		path    string
+		handler http.HandlerFunc
+	}{
+		{"/api/users", r.apiHandler.UsersHandler},
+		{"/api/users/", r.apiHandler.UserHandler},
+		{"/api/tokens", r.apiHandler.TokensHandler},
+		{"/api/tokens/", r.apiHandler.TokenHandler},
+		{"/api/activity", r.apiHandler.ActivityHandler},
+		{"/api/webhooks", r.apiHandler.WebhooksHandler},
+		{"/api/webhooks/", r.apiHandler.WebhookHandler},
+		{"/api/trash", r.apiHandler.TrashHandler},
+		{"/api/trash/", r.apiHandler.TrashItemHandler},
+		{"/api/maintenance/backups", r.apiHandler.BackupsHandler},
+		{"/api/maintenance/backups/", r.apiHandler.BackupsHandler},
+	} {
+		if path == route.path || strings.HasSuffix(route.path, "/") && strings.HasPrefix(path, route.path) {
+			auth.AdminMiddleware(route.handler).ServeHTTP(w, req)
+			return
+		}
 	}
 
 	// 404 for unknown routes
