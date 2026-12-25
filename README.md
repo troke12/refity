@@ -48,8 +48,8 @@ Refity stores image blobs and manifests on any SFTP server (e.g. Hetzner Storage
 ```sh
 git clone https://github.com/troke12/refity.git
 cd refity
-cp .env.example .env
-docker-compose up -d
+cp .env.example .env   # fill in the SFTP server
+docker compose up -d
 ```
 
 Open:
