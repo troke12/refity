@@ -333,7 +333,7 @@ func TestTrashRepository(t *testing.T) {
 	if item.DeletedBy != "boss" || item.Kind != database.TrashRepository || len(item.Tags) != 1 {
 		t.Errorf("item %+v", item)
 	}
-	if _, err := os.Stat(e.srv.File("registry/" + trashFolder(item.ID) + "/blobs/" + im.layer)); err != nil {
+	if _, err := os.Stat(e.srv.File("registry/" + trashFolder(item) + "/blobs/" + im.layer)); err != nil {
 		t.Error("the folder is not in the trash")
 	}
 
@@ -513,4 +513,23 @@ func TestBackupRotationAndRetry(t *testing.T) {
 	if !s.NextRunAt.Equal(next.Add(24 * time.Hour)) {
 		t.Errorf("next run %v", s.NextRunAt)
 	}
+}
+
+// After an older database was restored, ids are given out again while the folders of the lost items are
+// still in the trash.
+func TestTrashFolderOfLostItem(t *testing.T) {
+	e, d := newGCEnv(t, envOpts{})
+	trashOn(t, d)
+	im := e.pushImage(gcRepo, "v1")
+	e.waitDrained(10 * time.Second)
+	lost := database.TrashItem{ID: 1, DeletedAt: time.Now().Add(-time.Hour)}
+	if err := os.MkdirAll(e.srv.File("registry/"+trashFolder(lost)+"/blobs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DeleteRepository(context.Background(), sftpDriver, d, gcRepo, false); err != nil {
+		t.Fatal(err)
+	}
+	restore(t, d, onlyTrash(t, d).ID)
+	e.want(gcRepo, "v1", 200)
+	e.wantStored("restored", im, true)
 }

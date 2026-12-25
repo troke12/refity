@@ -20,7 +20,7 @@ import (
 //
 //	tag, image: the manifest is kept in the database, and while it is there the garbage collection counts
 //	            everything it mentions as in use, so the layers stay where they are
-//	repository: the folder is moved to registry/.trash/<id>, and the rows are kept in the database
+//	repository: the folder is moved to registry/.trash/<id>-<time>, and the rows are kept in the database
 //
 // ".trash" cannot be the name of a group, so nothing in there can be reached through the registry API.
 // Images a cleanup removes do not come here: their point is to free the space.
@@ -86,12 +86,17 @@ func newTrashItem(ctx context.Context, d *database.Database, kind, repo string) 
 		DeletedAt: now, ExpiresAt: now.Add(time.Duration(s.Days) * 24 * time.Hour)}, nil
 }
 
-func trashFolder(id int64) string { return fmt.Sprintf(".trash/%d", id) }
+// trashFolder has the time in it because ids start again after an older database was restored, while the
+// folders of the lost items are still there.
+func trashFolder(t database.TrashItem) string {
+	return fmt.Sprintf(".trash/%d-%d", t.ID, t.DeletedAt.Unix())
+}
 
 // trashMoves lists the folders of a repository and where they go in the trash. The folder of a one-word
 // repository is also where the group of that name would live, so only its own two parts are moved.
-func trashMoves(repo string, id int64) [][2]string {
-	from, to := "registry/"+repo, "registry/"+trashFolder(id)
+func trashMoves(t database.TrashItem) [][2]string {
+	repo := t.Repository
+	from, to := "registry/"+repo, "registry/"+trashFolder(t)
 	if strings.Contains(repo, "/") {
 		return [][2]string{{from, to}}
 	}
@@ -133,13 +138,13 @@ func DeleteRepository(ctx context.Context, drv sftp.StorageDriver, d *database.D
 	// Held until the folder has moved, so that nothing starts to delete or restore the half-made item.
 	trashMu.Lock()
 	defer trashMu.Unlock()
-	id, err := d.TrashRepository(*item)
+	item.ID, err = d.TrashRepository(*item)
 	if err != nil {
 		return false, err
 	}
 	PurgeRepo(repo)
 	deleteCounter(repo).Add(1)
-	moves := trashMoves(repo, id)
+	moves := trashMoves(*item)
 	for _, m := range moves {
 		if err = moveFolder(ctx, drv, m[0], m[1]); err != nil {
 			break
@@ -148,7 +153,7 @@ func DeleteRepository(ctx context.Context, drv sftp.StorageDriver, d *database.D
 	deleteCounter(repo).Add(1)
 	if err != nil {
 		log.Printf("[DELETE] Repository %s: moving its folder failed, taking the delete back: %v", repo, err)
-		if rerr := d.RestoreRepository(id); rerr != nil {
+		if rerr := d.RestoreRepository(item.ID); rerr != nil {
 			return false, errors.Join(err, rerr)
 		}
 		goBackground(func(ctx context.Context) { undoMoves(ctx, drv, moves) })
@@ -217,7 +222,7 @@ func purgeExpired(ctx context.Context, drv sftp.StorageDriver, d *database.Datab
 	}
 	for _, t := range items {
 		if t.Kind == database.TrashRepository {
-			if err := drv.DeleteRepositoryFolder(ctx, trashFolder(t.ID)); err != nil && !isNotFound(err) {
+			if err := drv.DeleteRepositoryFolder(ctx, trashFolder(t)); err != nil && !isNotFound(err) {
 				return n, fmt.Errorf("deleting %s for good: %w", t.Repository, err)
 			}
 		}
@@ -263,7 +268,7 @@ func restoreRepository(ctx context.Context, d *database.Database, t database.Tra
 	if _, err := d.GetRepository(t.Repository); err == nil {
 		return database.ErrNameTaken
 	}
-	moves := trashMoves(t.Repository, t.ID)
+	moves := trashMoves(t)
 	for _, m := range moves {
 		if err := moveFolder(ctx, sftpDriver, m[1], m[0]); err != nil {
 			log.Printf("[TRASH] Restoring %s: %v", t.Repository, err)
