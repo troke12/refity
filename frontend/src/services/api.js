@@ -89,6 +89,14 @@ export const repositoriesAPI = {
     const response = await api.delete(`/api/repositories/${encodeURIComponent(repoName)}/tags/${encodeURIComponent(tagName)}`);
     return response.data;
   },
+  image: async (repoName, ref) => {
+    const response = await api.get(`/api/repositories/${encodeURIComponent(repoName)}/images/${encodeURIComponent(ref)}`);
+    return response.data;
+  },
+  moveTag: async (repoName, tagName, source) => {
+    const response = await api.put(`/api/repositories/${encodeURIComponent(repoName)}/tags/${encodeURIComponent(tagName)}`, { source });
+    return response.data;
+  },
   deleteArtifact: async (repoName, digest) => {
     const response = await api.delete(`/api/repositories/${encodeURIComponent(repoName)}/artifacts/${encodeURIComponent(digest)}`);
     return response.data;
@@ -176,6 +184,48 @@ export const maintenanceAPI = {
     const response = await api.put('/api/maintenance/gc/schedule', schedule);
     return response.data;
   },
+};
+
+const data = (promise) => promise.then((response) => response.data);
+
+export const usersAPI = {
+  list: () => data(api.get('/api/users')),
+  create: (user) => data(api.post('/api/users', user)),
+  update: (id, changes) => data(api.put(`/api/users/${id}`, changes)),
+  delete: (id) => data(api.delete(`/api/users/${id}`)),
+};
+
+export const tokensAPI = {
+  list: () => data(api.get('/api/tokens')),
+  create: (token) => data(api.post('/api/tokens', token)),
+  delete: (id) => data(api.delete(`/api/tokens/${id}`)),
+};
+
+export const activityAPI = {
+  list: (params) => data(api.get('/api/activity', { params })),
+};
+
+export const webhooksAPI = {
+  list: () => data(api.get('/api/webhooks')),
+  create: (hook) => data(api.post('/api/webhooks', hook)),
+  update: (id, hook) => data(api.put(`/api/webhooks/${id}`, hook)),
+  delete: (id) => data(api.delete(`/api/webhooks/${id}`)),
+  test: (id) => data(api.post(`/api/webhooks/${id}/test`)),
+};
+
+export const trashAPI = {
+  list: () => data(api.get('/api/trash')),
+  setDays: (days) => data(api.put('/api/trash', { days })),
+  empty: () => data(api.delete('/api/trash')),
+  restore: (id) => data(api.post(`/api/trash/${id}/restore`)),
+  delete: (id) => data(api.delete(`/api/trash/${id}`)),
+};
+
+export const backupsAPI = {
+  get: () => data(api.get('/api/maintenance/backups')),
+  save: (settings) => data(api.put('/api/maintenance/backups', settings)),
+  start: () => data(api.post('/api/maintenance/backups')),
+  download: (name) => data(api.get(`/api/maintenance/backups/${encodeURIComponent(name)}`, { responseType: 'blob' })),
 };
 
 // For hiding controls only: the server checks the role on every request.

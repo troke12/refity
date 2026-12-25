@@ -3,6 +3,7 @@ import { groupsAPI, repositoriesAPI } from '../services/api';
 import { errorMessage, plural } from '../utils/image';
 import { Button, Dialog, Notice } from './ui';
 import { useFeedback } from './Feedback';
+import { trashNote } from './RepositoryTable';
 
 const fetchContent = async (group) => {
   const { repositories, own_tags: ownTags } = await groupsAPI.getRepositories(group);
@@ -17,11 +18,13 @@ function DeleteGroupDialog({ group, onClose }) {
   const [typed, setTyped] = useState('');
   const [progress, setProgress] = useState(null); // {done, total, name} while deleting
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     // Asked again here: the page may have been open for a while.
     fetchContent(group).then(setContent, (e) => setError(errorMessage(e)));
+    trashNote().then(setNote);
   }, [group]);
 
   const busy = progress !== null;
@@ -88,8 +91,9 @@ function DeleteGroupDialog({ group, onClose }) {
       {content && !isEmpty && !busy && (
         <>
           <p>
-            This deletes <strong>{group}</strong> with {plural(count, 'repository', 'repositories')} and {plural(tagCount, 'tag')},
-            and all of their files on the storage server. Servers that still use one of these images can no longer pull it. It cannot be undone.
+            This deletes <strong>{group}</strong> with {plural(count, 'repository', 'repositories')} and {plural(tagCount, 'tag')}.
+            Servers that still use one of these images can no longer pull it. {note.replace('restore it', 'restore the repositories')}
+            {content.ownTags > 0 && ` The ${plural(content.ownTags, 'tag')} pushed without a group cannot be restored.`}
           </p>
           <ul className="tag-list">
             {content.repositories.map((r) => <li key={r.name}>{r.name} <span className="muted">{r.tags}</span></li>)}
@@ -105,7 +109,7 @@ function DeleteGroupDialog({ group, onClose }) {
         <div className="run-progress" role="status">
           <progress value={progress.done} max={progress.total + 1} aria-label="Progress" />
           <p>{progress.name ? <>Deleting <strong>{progress.name}</strong>, {progress.done + 1} of {progress.total}</> : 'Deleting the group'}</p>
-          <p className="muted">Keep this page open. Large repositories can take a minute each.</p>
+          <p className="muted">Keep this page open.</p>
         </div>
       )}
     </Dialog>

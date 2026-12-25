@@ -19,12 +19,13 @@ const textsOf = (policy) => Object.fromEntries(FIELDS.map((f) => [f.key, toText(
 function TagRules({ policy, onSaved, disabled }) {
   const { toast } = useFeedback();
   const [keepLast, setKeepLast] = useState(String(policy.keep_last));
+  const [pulledDays, setPulledDays] = useState(String(policy.keep_pulled_days));
   const [texts, setTexts] = useState(() => textsOf(policy));
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const saved = textsOf(policy);
-  const isChanged = keepLast !== String(policy.keep_last) || FIELDS.some((f) => texts[f.key] !== saved[f.key]);
+  const isChanged = keepLast !== String(policy.keep_last) || pulledDays !== String(policy.keep_pulled_days) || FIELDS.some((f) => texts[f.key] !== saved[f.key]);
 
   const save = async (e) => {
     e.preventDefault();
@@ -33,9 +34,11 @@ function TagRules({ policy, onSaved, disabled }) {
     try {
       const next = await maintenanceAPI.saveTagPolicy({
         keep_last: Number(keepLast),
+        keep_pulled_days: Number(pulledDays),
         ...Object.fromEntries(FIELDS.map((f) => [f.key, toList(texts[f.key])])),
       });
       setKeepLast(String(next.keep_last));
+      setPulledDays(String(next.keep_pulled_days));
       setTexts(textsOf(next));
       onSaved(next);
       toast('Rules saved.');
@@ -54,6 +57,11 @@ function TagRules({ policy, onSaved, disabled }) {
         <span>Images to keep per repository</span>
         <input className="input input-short" type="number" min="0" max="10000" required value={keepLast} onChange={(e) => setKeepLast(e.target.value)} />
         <small>{Number(keepLast) > 0 ? 'Older images are deleted with their tags.' : '0 keeps every image that has a tag.'}</small>
+      </label>
+      <label className="field">
+        <span>Keep images pulled within this many days</span>
+        <input className="input input-short" type="number" min="0" max="3650" required value={pulledDays} onChange={(e) => setPulledDays(e.target.value)} />
+        <small>{Number(pulledDays) > 0 ? 'They stay even when they are older. Pulls are counted since version 1.5.0.' : '0 ignores when an image was last pulled.'}</small>
       </label>
       {FIELDS.map((f) => (
         <label className="field" key={f.key}>

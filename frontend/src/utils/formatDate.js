@@ -25,5 +25,7 @@ export function timeAgo(value) {
   if (!date) return '–';
   const seconds = (date.getTime() - Date.now()) / 1000;
   const step = STEPS.find(([, size]) => Math.abs(seconds) >= size);
-  return step ? relative.format(Math.trunc(seconds / step[1]), step[0]) : 'just now';
+  // Up for the future: something that goes in seven days does not say six a second later.
+  const round = seconds > 0 ? Math.ceil : Math.trunc;
+  return step ? relative.format(round(seconds / step[1]), step[0]) : 'just now';
 }

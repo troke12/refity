@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { maintenanceAPI } from '../services/api';
 import { formatDate } from '../utils/formatDate';
 import { errorMessage } from '../utils/image';
+import { nextOccurrence, timeOf } from '../utils/clock';
 import { Button } from './ui';
 import { useFeedback } from './Feedback';
 
@@ -11,20 +12,6 @@ const FREQUENCIES = [
   { days: 7, label: 'Every week' },
   { days: 30, label: 'Every 30 days' },
 ];
-
-const timeOf = (iso) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
-// The next moment the browser's clock shows this time.
-const nextOccurrence = (time) => {
-  const [hours, minutes] = time.split(':').map(Number);
-  const d = new Date();
-  d.setHours(hours, minutes, 0, 0);
-  if (d <= new Date()) d.setDate(d.getDate() + 1);
-  return d;
-};
 
 function CleanupSchedule() {
   const { toast } = useFeedback();
