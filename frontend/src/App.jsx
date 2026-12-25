@@ -12,6 +12,7 @@ import Trash from './pages/Trash';
 import Backups from './pages/Backups';
 import DockerHub from './pages/DockerHub';
 import SecondCopy from './pages/SecondCopy';
+import Vulnerabilities from './pages/Vulnerabilities';
 import Tokens from './pages/Tokens';
 import Users from './pages/Users';
 import Activity from './pages/Activity';
@@ -19,7 +20,7 @@ import Webhooks from './pages/Webhooks';
 import { FeedbackProvider } from './components/Feedback';
 import { isAdmin, isAuthenticated } from './services/api';
 
-const ADMIN_PAGES = { '/cleanup': Cleanup, '/trash': Trash, '/backups': Backups, '/second-copy': SecondCopy, '/docker-hub': DockerHub, '/tokens': Tokens, '/users': Users, '/activity': Activity, '/webhooks': Webhooks };
+const ADMIN_PAGES = { '/cleanup': Cleanup, '/trash': Trash, '/backups': Backups, '/second-copy': SecondCopy, '/docker-hub': DockerHub, '/tokens': Tokens, '/users': Users, '/vulnerabilities': Vulnerabilities, '/activity': Activity, '/webhooks': Webhooks };
 
 function App() {
   const [auth, setAuth] = useState(isAuthenticated());

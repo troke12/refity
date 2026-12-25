@@ -278,7 +278,7 @@ func serveMirroredManifest(w http.ResponseWriter, r *http.Request, repo, hub, re
 	key := repo + "@" + digest
 	noted, _ := mirrorNoted.Load(key)
 	last, _ := noted.(time.Time)
-	if !validDigest.MatchString(ref) || r.Method == http.MethodGet && time.Since(last) > time.Minute {
+	if !isScanner(r.Context()) && (!validDigest.MatchString(ref) || r.Method == http.MethodGet && time.Since(last) > time.Minute) {
 		if time.Since(last) > time.Second {
 			notePull(db, repo, digest)
 		}

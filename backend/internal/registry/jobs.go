@@ -35,6 +35,9 @@ func RunJobs(d *database.Database) {
 			now := time.Now()
 			if now.Sub(pruned) > time.Hour {
 				pruned = now
+				if err := d.PruneScans(); err != nil {
+					log.Printf("[SCAN] %v", err)
+				}
 				if err := d.PruneActivity(now.Add(-activityKept)); err != nil {
 					log.Printf("[ACTIVITY] %v", err)
 				}

@@ -290,6 +290,18 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; flex: none; cursor: 
 .restore { margin-top: 20px; }
 .restore .command { min-height: 40px; }
 .restore p { max-width: 65ch; color: var(--ink-2); }
+/* Vulnerabilities */
+.severity { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--sunken); color: var(--ink-2); font-size: 0.8125rem; font-weight: 560; white-space: nowrap; }
+.severity.is-critical { background: var(--danger-soft); color: var(--danger); }
+.severity.is-high { background: var(--warning-soft); color: var(--warning); }
+.severities { display: flex; flex-wrap: wrap; gap: 6px; }
+.table .zero { color: var(--ink-2); }
+.findings { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.findings li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 4px 14px; padding: 12px 16px; }
+.findings li + li { border-top: 1px solid var(--line); }
+.findings .severity { justify-self: start; align-self: start; }
+.findings p { margin: 0; overflow-wrap: anywhere; }
+.findings small { display: block; margin-top: 2px; color: var(--ink-2); overflow-wrap: anywhere; }
 .facts-row { display: flex; flex-wrap: wrap; gap: 16px 48px; }
 .facts-row dt { color: var(--ink-2); font-size: 0.875rem; }
 .facts-row dd { margin: 2px 0 0; font-weight: 600; }

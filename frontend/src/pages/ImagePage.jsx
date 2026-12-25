@@ -10,6 +10,7 @@ import { Button, Command, CopyButton, Notice, SkeletonRows } from '../components
 import { fullNameOf, repositoryLink, titleOf } from '../components/RepositoryTable';
 import DigestMark from '../components/DigestMark';
 import MoveTagDialog from '../components/MoveTagDialog';
+import Vulnerabilities from '../components/ImageVulnerabilities';
 import Shell from '../components/Shell';
 
 function Layers({ platform }) {
@@ -128,6 +129,7 @@ function ImagePage() {
             {platform && image.not_pulled > 0 && <p className="muted">{plural(image.not_pulled, 'more platform')} on Docker Hub, stored once somebody pulls {image.not_pulled === 1 ? 'it' : 'them'}.</p>}
             {platform?.error && <Notice kind="warning">Some details of this image are missing: {platform.error}.</Notice>}
             {platform && !platform.error && <Pairs title="How it starts" pairs={settingsOf(platform)} />}
+            {platform && <Vulnerabilities key={platform.digest} image={image} platform={platform} repository={fullName} onReload={load} />}
             {platform?.layers && realLayers(platform).length > 0 && <Layers platform={platform} />}
             {platform && !platform.error && (
               <>

@@ -40,5 +40,23 @@ services:
       - BACKEND_UPSTREAM=backend:5000
     restart: unless-stopped
 
+  # Optional: looks for known vulnerabilities in your images. Create its token in the web UI under
+  # Security > Vulnerabilities, which also shows the two lines for .env that switch it on.
+  # Its volume needs about 2 GB for the vulnerability database, and 1.5 GB more once an image contains Java.
+  scanner:
+    build:
+      context: ./scanner
+      dockerfile: Dockerfile
+    profiles:
+      - scanner
+    environment:
+      - REFITY_URL=http://backend:5000
+      - SCANNER_TOKEN=${SCANNER_TOKEN:-}
+    volumes:
+      - refity-scanner:/data
+    mem_limit: 1g
+    restart: unless-stopped
+
 volumes:
   refity-data:
+  refity-scanner:

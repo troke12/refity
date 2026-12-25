@@ -56,3 +56,13 @@ jobs:
           tags: |
             troke12/refity-frontend:latest
             troke12/refity-frontend:${{ steps.tag.outputs.VERSION }}
+
+      - name: Build and push scanner
+        uses: docker/build-push-action@v6
+        with:
+          context: ./scanner
+          file: ./scanner/Dockerfile
+          push: true
+          tags: |
+            troke12/refity-scanner:latest
+            troke12/refity-scanner:${{ steps.tag.outputs.VERSION }}

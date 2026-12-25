@@ -221,6 +221,13 @@ export const trashAPI = {
   delete: (id) => data(api.delete(`/api/trash/${id}`)),
 };
 
+export const vulnerabilitiesAPI = {
+  get: () => data(api.get('/api/vulnerabilities')),
+  save: (settings) => data(api.put('/api/vulnerabilities', settings)),
+  createToken: () => data(api.post('/api/vulnerabilities/token')),
+  scan: (repoName, ref) => data(api.post(`/api/repositories/${encodeURIComponent(repoName)}/images/${encodeURIComponent(ref)}/scan`)),
+};
+
 export const copyAPI = {
   get: () => data(api.get('/api/maintenance/copy')),
   save: (settings) => data(api.put('/api/maintenance/copy', settings)),
