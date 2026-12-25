@@ -234,6 +234,7 @@ Flat. Depth comes from `bg`, `surface` and `sunken`, and from 1px lines.
 - One frame with lines between rows. The whole row can be clicked. Rows can be sorted and searched; lists that can grow have pages.
 
 ### Notices and messages
+- Screenshots in the README and on the website show both themes in one picture: light on the left, dark on the right, with a slanted edge.
 - Severities are chips: critical in the soft danger fill, high in the soft warning fill, medium and low neutral. The word or the column says which one it is, never the colour alone.
 - A notice stays in the page, with a soft fill, an icon and what to do next. A short message at the bottom right confirms something that is done.
 
