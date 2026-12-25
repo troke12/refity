@@ -178,8 +178,12 @@ function RepositoryPage() {
       {tags?.length === 0 && (
         <div className="empty">
           <h2>No tags</h2>
-          <p>Push an image to this repository to see it here.</p>
-          <Command text={`docker push ${image}:v1`} />
+          {name === UNGROUPED ? <p>Every image in {group} belongs to a repository.</p> : (
+            <>
+              <p>Push an image to this repository to see it here.</p>
+              <Command text={`docker push ${image}:v1`} />
+            </>
+          )}
         </div>
       )}
       {all.length > 0 && (

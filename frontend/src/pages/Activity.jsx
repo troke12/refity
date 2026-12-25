@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, CircleAlert, CircleCheck, DatabaseBackup, KeyRound, Recycle, RotateCcw, Settings2, Trash2, Upload, FolderPlus } from 'lucide-react';
+import { ArrowLeftRight, CircleAlert, CircleCheck, Copy, DatabaseBackup, KeyRound, Recycle, RotateCcw, Settings2, Trash2, Upload, FolderPlus } from 'lucide-react';
 import { activityAPI } from '../services/api';
 import { formatDate } from '../utils/formatDate';
 import { errorMessage } from '../utils/image';
@@ -14,7 +14,7 @@ const FILTERS = {
   move: ['Moved tags', 'tag.move'],
   delete: ['Deleted and restored', 'tag.delete,image.delete,repository.delete,group.delete,trash.restore,trash.purge'],
   access: ['Users and tokens', 'user.create,user.change,user.delete,token.create,token.revoke'],
-  settings: ['Settings, cleanup and backups', 'settings.change,cleanup.run,backup.run'],
+  settings: ['Settings, cleanup and backups', 'settings.change,cleanup.run,backup.run,copy.run'],
   problem: ['Problems', 'problem,recovered'],
 };
 
@@ -39,6 +39,7 @@ const ACTIONS = {
   'token.revoke': [KeyRound, 'revoked the token'],
   'settings.change': [Settings2, 'changed the settings:'],
   'cleanup.run': [Recycle, 'ran a cleanup'],
+  'copy.run': [Copy, 'updated the second copy:'],
   'backup.run': [DatabaseBackup, 'backed up the database'],
   problem: [CircleAlert, 'reported a problem'],
   recovered: [CircleCheck, 'reported'],

@@ -29,6 +29,7 @@ const (
 	ActionChangeSetting = "settings.change"
 	ActionCleanup       = "cleanup.run"
 	ActionBackup        = "backup.run"
+	ActionCopy          = "copy.run"
 	ActionProblem       = "problem"
 	ActionRecovered     = "recovered"
 )

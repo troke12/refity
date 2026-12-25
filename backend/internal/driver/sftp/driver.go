@@ -221,7 +221,18 @@ func (w *watchedConn) watch() {
 	}
 }
 
+// ErrHostKey: the server is not the one that was set up, or its key was replaced.
+var ErrHostKey = errors.New("the server identifies itself with another key than before")
+
 func hostKeyCallback(cfg *config.Config) (ssh.HostKeyCallback, error) {
+	if cfg.FTPHostKey != "" {
+		return func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			if ssh.FingerprintSHA256(key) != cfg.FTPHostKey {
+				return ErrHostKey
+			}
+			return nil
+		}, nil
+	}
 	if cfg.FTPKnownHosts != "" {
 		return knownhosts.New(cfg.FTPKnownHosts)
 	}
@@ -472,6 +483,34 @@ func sshHandshake(cfg *config.Config) func(net.Conn, ...sftp.ClientOption) (*sft
 		return client, nil
 	}
 }
+
+// Probe logs in once and returns the fingerprint of the server's key, which must be cfg.FTPHostKey if set.
+func Probe(cfg *config.Config) (fingerprint string, err error) {
+	client, err := dialSSHBounded(net.JoinHostPort(cfg.FTPHost, cfg.FTPPort), &ssh.ClientConfig{
+		User: cfg.FTPUsername,
+		Auth: []ssh.AuthMethod{ssh.Password(cfg.FTPPassword)},
+		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			fingerprint = ssh.FingerprintSHA256(key)
+			if cfg.FTPHostKey != "" && fingerprint != cfg.FTPHostKey {
+				return ErrHostKey // before the password is sent
+			}
+			return nil
+		},
+		Timeout: dialTimeout,
+	})
+	if err != nil {
+		return "", err
+	}
+	defer client.Close()
+	c, err := sftp.NewClient(client)
+	if err != nil {
+		return "", fmt.Errorf("the server offers no SFTP: %w", err)
+	}
+	return fingerprint, c.Close()
+}
+
+// IsAuthError reports whether the server refused the login.
+func IsAuthError(err error) bool { return isAuthError(err) }
 
 // dialSSHBounded is ssh.Dial with the handshake bounded too (see handshakeTimeout).
 func dialSSHBounded(addr string, sshConfig *ssh.ClientConfig) (*ssh.Client, error) {
@@ -1884,8 +1923,11 @@ func createDirRecursiveWithClient(client *sftp.Client, dir string) error {
 		}
 		current = pathpkg.Join(current, p)
 		if _, err := client.Stat(current); err != nil {
-			if err := client.Mkdir(current); err != nil && !strings.Contains(err.Error(), "file exists") {
-				return err
+			if err := client.Mkdir(current); err != nil {
+				// Another upload may have created it in between; OpenSSH calls that just "Failure".
+				if _, serr := client.Stat(current); serr != nil {
+					return err
+				}
 			}
 		}
 	}

@@ -221,6 +221,13 @@ export const trashAPI = {
   delete: (id) => data(api.delete(`/api/trash/${id}`)),
 };
 
+export const copyAPI = {
+  get: () => data(api.get('/api/maintenance/copy')),
+  save: (settings) => data(api.put('/api/maintenance/copy', settings)),
+  start: () => data(api.post('/api/maintenance/copy')),
+  stop: () => data(api.delete('/api/maintenance/copy')),
+};
+
 export const dockerHubAPI = {
   get: () => data(api.get('/api/maintenance/docker-hub')),
   save: (settings) => data(api.put('/api/maintenance/docker-hub', settings)),

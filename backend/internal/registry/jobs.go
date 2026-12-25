@@ -43,6 +43,9 @@ func RunJobs(d *database.Database) {
 			if err := checkBackup(d, now); err != nil {
 				log.Printf("[BACKUP] not started: %v", err)
 			}
+			if err := checkCopy(d, now); err != nil {
+				log.Printf("[COPY] not started: %v", err)
+			}
 			if !goBackground(func(ctx context.Context) {
 				if !purgeMu.TryLock() {
 					return // the last one is still busy
