@@ -124,7 +124,7 @@ function Cleanup() {
           <>
             {status.expired_tags > 0 && <p>This deletes <strong>{plural(status.expired_images, 'old image')} with {plural(status.expired_tags, 'tag')}</strong>. They can no longer be pulled.</p>}
             {untagged && <p>It includes images that no tag points at. Anything that pulls them by digest will fail.</p>}
-            <p>This cannot be undone.</p>
+            <p>This cannot be undone: a cleanup does not use the trash.</p>
           </>
         ),
         confirmLabel: 'Delete',
@@ -174,7 +174,7 @@ function Cleanup() {
               {!running && !finished && (
                 <div className="run-empty">
                   <h2>See what a cleanup would delete</h2>
-                  <p>A preview reads every image in the registry and changes nothing. It can take a few minutes, and you can leave this page. Images pushed or pulled within the last 24 hours always stay.</p>
+                  <p>A preview reads every image in the registry and changes nothing. It can take a few minutes, and you can leave this page. Images pushed or pulled within the last 24 hours and everything in the trash always stay.</p>
                 </div>
               )}
             </div>

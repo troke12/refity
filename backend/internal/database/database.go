@@ -234,6 +234,12 @@ func (d *Database) createTables() error {
 		return err
 	}
 
+	for _, q := range newerTables {
+		if _, err := d.db.Exec(q); err != nil {
+			return err
+		}
+	}
+
 	if err := d.removeOrphans(); err != nil {
 		log.Printf("Warning: removing orphaned layer/manifest rows failed: %v", err)
 	}
@@ -410,11 +416,6 @@ func (d *Database) GetAllUsers() ([]*User, error) {
 	return users, nil
 }
 
-func (d *Database) DeleteUser(id int64) error {
-	_, err := d.db.Exec(`DELETE FROM users WHERE id = ?`, id)
-	return err
-}
-
 // GetSetting returns a stored setting; ok is false when it was never set.
 func (d *Database) GetSetting(key string) (value string, ok bool, err error) {
 	err = d.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
@@ -506,7 +507,15 @@ func (d *Database) AddImageIfMissing(rec ImageRecord) (bool, error) {
 	return d.saveImage(rec, false)
 }
 
-func (d *Database) saveImage(rec ImageRecord, replace bool) (bool, error) {
+func (d *Database) saveImage(rec ImageRecord, replace bool) (saved bool, err error) {
+	err = d.inTx(func(tx *sql.Tx) error {
+		saved, err = saveImageTx(tx, rec, replace)
+		return err
+	})
+	return saved, err
+}
+
+func saveImageTx(tx *sql.Tx, rec ImageRecord, replace bool) (bool, error) {
 	created := rec.CreatedAt
 	if created.IsZero() {
 		created = time.Now()
@@ -515,15 +524,10 @@ func (d *Database) saveImage(rec ImageRecord, replace bool) (bool, error) {
 	if replace {
 		conflict = `DO UPDATE SET digest = excluded.digest, size = excluded.size, created_at = excluded.created_at`
 	}
-	tx, err := d.db.Begin()
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
 	// RETURNING, not LastInsertId: an upsert that updates leaves last_insert_rowid() at whatever the
 	// connection inserted before, which attached layers and manifests to an unrelated image.
 	var id int64
-	err = tx.QueryRow(`
+	err := tx.QueryRow(`
 		INSERT INTO images (name, tag, digest, size, created_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(name, tag) `+conflict+` RETURNING id
 	`, rec.Name, rec.Tag, rec.Digest, rec.Size, created.UTC().Format(sqliteTimeFormat)).Scan(&id)
@@ -547,7 +551,7 @@ func (d *Database) saveImage(rec ImageRecord, replace bool) (bool, error) {
 	if _, err := tx.Exec(`INSERT INTO manifests (image_id, digest, content) VALUES (?, ?, ?)`, id, rec.Digest, rec.Content); err != nil {
 		return false, err
 	}
-	return true, tx.Commit()
+	return true, nil
 }
 
 // removeOrphans drops layer and manifest rows whose image is gone. Older versions left them behind on
@@ -640,15 +644,20 @@ func (d *Database) DeleteImage(name, tag string) error {
 
 // DeleteRepository removes a repository and everything recorded about its tags.
 func (d *Database) DeleteRepository(name string) error {
-	return d.inTx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM released_manifests WHERE name = ?`, name); err != nil {
+	return d.inTx(func(tx *sql.Tx) error { return deleteRepository(tx, name) })
+}
+
+func deleteRepository(tx *sql.Tx, name string) error {
+	for _, q := range []string{
+		`DELETE FROM released_manifests WHERE name = ?`,
+		`DELETE FROM pulls WHERE name = ?`,
+		`DELETE FROM repositories WHERE name = ?`,
+	} {
+		if _, err := tx.Exec(q, name); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM repositories WHERE name = ?`, name); err != nil {
-			return err
-		}
-		return deleteImages(tx, `name = ?`, name)
-	})
+	}
+	return deleteImages(tx, `name = ?`, name)
 }
 
 // inTx runs fn in a transaction. One at a time: SQLite allows a single writer anyway, and queueing here is

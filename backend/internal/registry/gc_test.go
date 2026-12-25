@@ -17,11 +17,23 @@ import (
 
 const gcRepo = "grp/app"
 
-// newGCEnv starts with no notes from earlier tests.
+// newGCEnv starts with no notes from earlier tests and with the trash off: these tests are about what a
+// cleanup does once nothing holds on to an image any more. See trashOn.
 func newGCEnv(t *testing.T, o envOpts) (*testEnv, *database.Database) {
 	t.Helper()
 	forgetGCNotes()
-	return newDeleteEnv(t, o)
+	e, d := newDeleteEnv(t, o)
+	if err := SaveTrashSettings(d, TrashSettings{}); err != nil {
+		t.Fatal(err)
+	}
+	return e, d
+}
+
+func trashOn(t *testing.T, d *database.Database) {
+	t.Helper()
+	if err := SaveTrashSettings(d, TrashSettings{Days: 7}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func forgetGCNotes() {

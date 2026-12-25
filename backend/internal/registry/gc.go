@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"refity/backend/internal/auth"
 	"refity/backend/internal/database"
 )
 
@@ -121,6 +122,8 @@ type GCOptions struct {
 	Repository string `json:"repository,omitempty"`
 	// Policy is the tag rules this run applies, as they were when it started.
 	Policy TagPolicy `json:"policy"`
+	// actor started the run; Refity itself when nobody did.
+	actor auth.Actor
 }
 
 // GCRepo is the result for one repository. Without Remove, the Unused numbers are what would be deleted.
@@ -202,6 +205,7 @@ type repoManifests struct {
 	tags     map[string][]byte // as stored
 	images   []*database.Image
 	contents map[string]string // manifests in the database, by digest
+	trashed  [][]byte          // manifests that can still be restored
 }
 
 // spooledDigests lists digest-named manifests of repo that are still waiting to be uploaded.
@@ -238,7 +242,13 @@ func loadManifests(ctx context.Context, d *database.Database, repo string, files
 	if len(tags) == 0 && len(images) > 0 {
 		return nil, fmt.Errorf("the database has %d tag(s) but storage lists none", len(images))
 	}
-	m := &repoManifests{byDigest: map[string][]byte{}, tags: tags, images: images, contents: contents}
+	// After the tags: a delete writes its trash item before it removes the tag, so one of the two shows it.
+	// A restore the other way round is covered by its notes (see checkComplete).
+	trashed, err := d.TrashedManifests(repo)
+	if err != nil {
+		return nil, err
+	}
+	m := &repoManifests{byDigest: map[string][]byte{}, tags: tags, images: images, contents: contents, trashed: trashed}
 	for tag, data := range tags {
 		if !json.Valid(data) {
 			return nil, fmt.Errorf("manifest of tag %s is not valid JSON", tag)
@@ -293,7 +303,7 @@ func (m *repoManifests) setRoots(expired []*expiredImage) {
 			skipDigest[v] = true
 		}
 	}
-	m.roots = nil
+	m.roots = append([][]byte{}, m.trashed...)
 	for tag, data := range m.tags {
 		if !skipTag[tag] {
 			m.roots = append(m.roots, data)
@@ -453,7 +463,12 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	}
 	// Images beyond KeepLast stop counting as in use. One that a kept manifest still needs, such as a
 	// platform of a multi-arch image, stays with its tags.
-	expired := o.Policy.expired(repo, m.tags, m.images, time.Now())
+	pulls, err := d.GetPulls(repo)
+	if err != nil {
+		return res, err
+	}
+	pulled := func(digests ...string) bool { return o.Policy.recentlyPulled(pulls, digests...) }
+	expired := o.Policy.expired(repo, m.tags, m.images, time.Now(), pulled)
 	isExpired := map[string]bool{} // in use only if something else that is in use needs it
 	keep := func(digest string) bool {
 		fi, listed := files[digest]
@@ -463,7 +478,7 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		if isExpired[digest] {
 			return false
 		}
-		return !o.Untagged || !listed || isRecent(fi)
+		return !o.Untagged || !listed || isRecent(fi) || pulled(digest)
 	}
 	var used map[string]bool
 	for {
@@ -572,6 +587,15 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		if err := forEach(ctx, names, sweep); err != nil {
 			return res, fmt.Errorf("deleting manifests: %w", err)
 		}
+		var gone []string
+		for digest := range files {
+			if _, known := m.byDigest[digest]; known && !used[digest] && !survived[digest] {
+				gone = append(gone, digest)
+			}
+		}
+		if err := d.DeletePulls(repo, gone); err != nil {
+			return res, err
+		}
 		var done []string
 		for digest := range isExpired {
 			if _, stored := m.byDigest[digest]; !stored || !survived[digest] && !used[digest] {
@@ -643,6 +667,9 @@ func StartGC(d *database.Database, o GCOptions) error {
 		return err
 	}
 	o.Policy = policy
+	if o.actor.Name == "" {
+		o.actor = auth.ActorFrom(context.Background())
+	}
 	repos := []string{o.Repository}
 	if o.Repository == "" {
 		all, err := d.GetRepositories()
@@ -711,14 +738,22 @@ func runGC(ctx context.Context, d *database.Database, repos []string, o GCOption
 		gcMu.Unlock()
 	}
 	pruneGCNotes()
+	interrupted := ctx.Err() != nil
+	ctx = context.WithoutCancel(ctx)
 	gcMu.Lock()
 	now := time.Now()
 	gcStatus.Running, gcStatus.Current, gcStatus.FinishedAt = false, "", &now
-	gcStatus.Interrupted = ctx.Err() != nil
+	gcStatus.Interrupted = interrupted
 	st := gcStatus
 	gcMu.Unlock()
 	log.Printf("[GC] Finished in %v: unused %d bytes, removed %d bytes, %d repositories failed",
 		now.Sub(*st.StartedAt).Round(time.Second), st.UnusedBytes, st.RemovedBytes, st.Failed)
+	if o.Remove {
+		Record(auth.WithActor(ctx, o.actor), d, Event{Action: ActionCleanup, Repository: o.Repository,
+			Detail: fmt.Sprintf("%d tags, %d manifests and %d layers removed, %.1f MB freed", st.RemovedTags, st.RemovedManifests, st.RemovedBlobs, float64(st.RemovedBytes)/(1<<20))})
+		setProblem(ctx, d, "cleanup", st.Failed > 0, fmt.Sprintf("The cleanup could not finish %d of %d repositories.", st.Failed, st.Total),
+			"The cleanup finished all repositories again.")
+	}
 }
 
 // GCHandler serves /api/maintenance/gc. GET returns the running or last run. POST starts one; it only
@@ -730,7 +765,7 @@ func GCHandler(d *database.Database) http.HandlerFunc {
 		case http.MethodGet:
 		case http.MethodPost:
 			q := r.URL.Query()
-			o := GCOptions{Remove: q.Get("remove") == "true", Untagged: q.Get("untagged") == "true", Repository: q.Get("repository")}
+			o := GCOptions{Remove: q.Get("remove") == "true", Untagged: q.Get("untagged") == "true", Repository: q.Get("repository"), actor: auth.ActorFrom(r.Context())}
 			if o.Repository != "" && !ValidateRepoName(o.Repository) {
 				registryError(w, "NAME_INVALID", "invalid repository name", http.StatusBadRequest)
 				return

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"refity/backend/internal/netutil"
 )
 
 // TokenTTL is how long a web UI session token is valid. Tokens can be revoked earlier: see UserLookup.
@@ -151,7 +152,9 @@ func JWTMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		// Claims travel in the request context only; request headers are client-controlled.
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsContextKey, claims)))
+		ctx := context.WithValue(r.Context(), claimsContextKey, claims)
+		ctx = WithActor(ctx, Actor{Name: claims.Username, Kind: ActorUser, IP: netutil.ClientIP(r)})
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

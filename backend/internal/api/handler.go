@@ -59,6 +59,9 @@ type Tag struct {
 	Digest    string    `json:"digest"`
 	Size      int64     `json:"size"`
 	CreatedAt time.Time `json:"created_at"`
+	// Pulls of the image, whichever of its tags was used.
+	Pulls      int64      `json:"pulls"`
+	LastPullAt *time.Time `json:"last_pull_at"`
 }
 
 type Repository struct {
@@ -265,6 +268,7 @@ func (h *APIHandler) CreateRepositoryHandler(w http.ResponseWriter, r *http.Requ
 	} else {
 		log.Printf("Successfully created repository folder structure for: %s", req.Name)
 	}
+	h.record(r, registry.Event{Action: registry.ActionCreateRepo, Repository: req.Name})
 
 	// Invalidate cache
 	h.cacheMutex.Lock()
@@ -309,9 +313,8 @@ func (h *APIHandler) DeleteRepositoryHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	// Older versions let the UI create one-word repositories. Such a name is also a group directory
-	// when a group of that name exists, and the recursive remote delete would take the whole group.
-	oneWord := !strings.Contains(repo, "/")
-	if oneWord {
+	// when a group of that name exists.
+	if !strings.Contains(repo, "/") {
 		isGroup, err := h.isGroup(repo)
 		if err != nil {
 			log.Printf("Failed to check groups before deleting %s: %v", repo, err)
@@ -324,46 +327,19 @@ func (h *APIHandler) DeleteRepositoryHandler(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// Delete from database
-	err := h.db.DeleteRepository(repo)
+	// Into the trash, unless that is off or ?permanent=true.
+	trashed, err := registry.DeleteRepository(r.Context(), h.sftpDriver, h.db, repo, r.URL.Query().Get("permanent") == "true")
 	if err != nil {
-		log.Printf("Failed to delete repository %s: %v", repo, err)
-		http.Error(w, "Failed to delete repository", http.StatusInternalServerError)
+		failWith(w, "deleting repository "+repo, err)
 		return
 	}
-
-	// Only once the repository is really gone from the DB: drop its pending uploads and cached objects
-	// before deleting the remote folder, so an in-flight upload cannot re-create the folder and a cached
-	// copy cannot keep the image pullable.
-	registry.PurgeRepo(repo)
-
-	// Delete repository folder structure from SFTP. A one-word repository's folder is also where a group
-	// of that name would live, so only its own blobs/ and manifests/ are removed, never the folder.
-	if oneWord {
-		for _, sub := range []string{"/blobs", "/manifests"} {
-			if err = h.sftpDriver.DeleteRepositoryFolder(context.TODO(), repo+sub); err != nil {
-				break
-			}
-		}
-	} else {
-		err = h.sftpDriver.DeleteRepositoryFolder(context.TODO(), repo)
-	}
-	if err != nil {
-		log.Printf("Failed to delete repository folder in SFTP: %v", err)
-		// Don't fail the request, just log the error
-		// The folder can be deleted manually if needed
-	} else {
-		log.Printf("Successfully deleted repository folder structure for: %s", repo)
-	}
-
-	// Invalidate cache
-	h.cacheMutex.Lock()
-	delete(h.cache, "dashboard")
-	h.cacheMutex.Unlock()
+	h.InvalidateDashboardCache()
+	h.record(r, registry.Event{Action: registry.ActionDeleteRepo, Repository: repo})
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
+		"trashed": trashed,
 		"message": fmt.Sprintf("Repository %s deleted", repo),
 	})
 }
@@ -518,6 +494,7 @@ func (h *APIHandler) CreateGroupHandler(w http.ResponseWriter, r *http.Request) 
 	} else {
 		log.Printf("Successfully created group folder structure for: %s", req.Name)
 	}
+	h.record(r, registry.Event{Action: registry.ActionCreateGroup, Target: req.Name})
 
 	// Invalidate cache
 	h.cacheMutex.Lock()
@@ -583,6 +560,7 @@ func (h *APIHandler) DeleteGroupHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	log.Printf("[DELETE] Group %s deleted", group)
+	h.record(r, registry.Event{Action: registry.ActionDeleteGroup, Target: group})
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
@@ -701,18 +679,39 @@ func (h *APIHandler) GetTagsByRepositoryHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	pulls, err := h.db.GetPulls(fullRepoName)
+	if err != nil {
+		log.Printf("Failed to read the pulls of %s: %v", fullRepoName, err)
+	}
+	// Clients of an image pushed in Docker's older format pull it under another digest than the stored one.
+	var contents map[string]string
+	if len(pulls) > 0 {
+		if contents, err = h.db.GetManifestContents(fullRepoName); err != nil {
+			log.Printf("Failed to read the manifests of %s: %v", fullRepoName, err)
+		}
+	}
+
 	var tags []Tag
 	for _, img := range images {
 		// Only show actual tags, not digest-named entries (sha256:...)
 		if strings.HasPrefix(img.Tag, "sha256:") {
 			continue
 		}
-		tags = append(tags, Tag{
+		tag := Tag{
 			Name:      img.Tag,
 			Digest:    img.Digest,
 			Size:      img.Size,
 			CreatedAt: img.CreatedAt,
-		})
+		}
+		digests := []string{img.Digest}
+		if c, ok := contents[img.Digest]; ok {
+			v := registry.ManifestDigests(c)
+			digests = append(digests, v[:]...)
+		}
+		if p := registry.PullsOf(pulls, digests...); p.Count > 0 {
+			tag.Pulls, tag.LastPullAt = p.Count, &p.LastAt
+		}
+		tags = append(tags, tag)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

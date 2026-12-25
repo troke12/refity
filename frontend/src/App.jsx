@@ -6,8 +6,18 @@ import GroupPage from './pages/GroupPage';
 import RepositoryPage from './pages/RepositoryPage';
 import Cleanup from './pages/Cleanup';
 import Profile from './pages/Profile';
+import ImagePage from './pages/ImagePage';
+import ComparePage from './pages/ComparePage';
+import Trash from './pages/Trash';
+import Backups from './pages/Backups';
+import Tokens from './pages/Tokens';
+import Users from './pages/Users';
+import Activity from './pages/Activity';
+import Webhooks from './pages/Webhooks';
 import { FeedbackProvider } from './components/Feedback';
 import { isAdmin, isAuthenticated } from './services/api';
+
+const ADMIN_PAGES = { '/cleanup': Cleanup, '/trash': Trash, '/backups': Backups, '/tokens': Tokens, '/users': Users, '/activity': Activity, '/webhooks': Webhooks };
 
 function App() {
   const [auth, setAuth] = useState(isAuthenticated());
@@ -29,7 +39,11 @@ function App() {
           <Route path="/" element={auth ? <Dashboard /> : <Navigate to="/login" />} />
           <Route path="/group/:groupName" element={auth ? <GroupPage /> : <Navigate to="/login" />} />
           <Route path="/group/:groupName/repository/:repoName" element={auth ? <RepositoryPage /> : <Navigate to="/login" />} />
-          <Route path="/cleanup" element={auth ? (isAdmin() ? <Cleanup /> : <Navigate to="/" />) : <Navigate to="/login" />} />
+          <Route path="/group/:groupName/repository/:repoName/image/:reference" element={auth ? <ImagePage /> : <Navigate to="/login" />} />
+          <Route path="/group/:groupName/repository/:repoName/compare" element={auth ? <ComparePage /> : <Navigate to="/login" />} />
+          {Object.entries(ADMIN_PAGES).map(([path, Page]) => (
+            <Route key={path} path={path} element={auth ? (isAdmin() ? <Page /> : <Navigate to="/" />) : <Navigate to="/login" />} />
+          ))}
           <Route path="/profile" element={auth ? <Profile /> : <Navigate to="/login" />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

@@ -7,7 +7,7 @@ const FeedbackContext = createContext(null);
 // useFeedback returns toast(text, {error}) and confirm({...}), which resolves to true or false.
 export const useFeedback = () => useContext(FeedbackContext);
 
-function ConfirmDialog({ title, children, confirmLabel, typeToConfirm, onDone }) {
+function ConfirmDialog({ title, children, confirmLabel, typeToConfirm, danger = true, onDone }) {
   const [typed, setTyped] = useState('');
   const ready = !typeToConfirm || typed === typeToConfirm;
   return (
@@ -18,7 +18,7 @@ function ConfirmDialog({ title, children, confirmLabel, typeToConfirm, onDone })
       footer={(
         <>
           <Button onClick={() => onDone(false)} data-autofocus={typeToConfirm ? undefined : true}>Cancel</Button>
-          <Button type="submit" variant="danger" disabled={!ready}>{confirmLabel}</Button>
+          <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={!ready}>{confirmLabel}</Button>
         </>
       )}
     >

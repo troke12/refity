@@ -49,10 +49,23 @@ func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
 	}
 }
 
+func dataDirectory() string {
+	if _, err := os.Stat("/app/data"); err == nil {
+		return "/app/data"
+	}
+	return "data"
+}
+
 func main() {
 	log.Println("Starting Refity Docker Registry Backend...")
 
 	cfg := config.LoadConfig()
+	if len(os.Args) > 1 {
+		if err := runCommand(cfg, os.Args[1:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if cfg.FTPHost == "" || cfg.FTPUsername == "" || cfg.FTPPassword == "" {
 		log.Fatal("FTP config must be set in environment variables")
 	}
@@ -86,10 +99,7 @@ func main() {
 	regDriver := &sftp.PoolStorageDriver{Pool: regPool}
 
 	// Initialize database (use /app/data in container for consistent persistence with volume)
-	dataDir := "data"
-	if _, err := os.Stat("/app/data"); err == nil {
-		dataDir = "/app/data"
-	}
+	dataDir := dataDirectory()
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
 		log.Printf("Warning: Failed to create data directory: %v", err)
 	}
@@ -130,6 +140,7 @@ func main() {
 	apiRouter := api.NewAPIRouter(regDriver, db, cfg)
 	regRouter := registry.NewRouterWithDeps(localDriver, regDriver, cfg, db, apiRouter.InvalidateDashboardCache)
 	registry.RunGCSchedule(db)
+	registry.RunJobs(db)
 
 	// Create main router
 	mainRouter := http.NewServeMux()

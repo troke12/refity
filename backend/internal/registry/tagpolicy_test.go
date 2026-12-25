@@ -132,7 +132,7 @@ func TestRetentionLosesToPush(t *testing.T) {
 	im := e.pushAged(d, "v1", 40)
 	e.pushAged(d, "v2", 1)
 	e.age(gcRepo)
-	plan := TagPolicy{KeepLast: 1}.expired(gcRepo, map[string][]byte{"v1": im.manifest}, nil, time.Now())
+	plan := TagPolicy{KeepLast: 1}.expired(gcRepo, map[string][]byte{"v1": im.manifest}, nil, time.Now(), func(...string) bool { return false })
 	if len(plan) != 0 {
 		t.Fatal("an image without a row was planned for deletion")
 	}

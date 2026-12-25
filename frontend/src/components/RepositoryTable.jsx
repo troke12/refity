@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
-import { repositoriesAPI, isAdmin } from '../services/api';
+import { repositoriesAPI, trashAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural } from '../utils/image';
@@ -13,13 +13,24 @@ export const repositoryLink = (group, name) => `/group/${encodeURIComponent(grou
 
 const newestTag = (tags) => tags.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
 
+// What a delete dialog says about getting things back.
+export const trashNote = async () => {
+  try {
+    const { days } = await trashAPI.list();
+    return days > 0 ? `You can restore it from the trash for ${plural(days, 'day')}.` : 'The trash is off, so this cannot be undone.';
+  } catch {
+    return '';
+  }
+};
+
 // Returns a function that asks, deletes and reports. It resolves to true when the repository is gone.
 export function useDeleteRepository() {
   const { confirm, toast } = useFeedback();
   return async (fullName, tagCount) => {
+    const note = await trashNote();
     const yes = await confirm({
       title: 'Delete repository',
-      body: <p>This deletes <strong>{fullName}</strong> with {plural(tagCount, 'tag')} and all of its files on the storage server. It cannot be undone.</p>,
+      body: <p>This deletes <strong>{fullName}</strong> with {plural(tagCount, 'tag')}. Servers can no longer pull its images. {note}</p>,
       confirmLabel: 'Delete repository',
       typeToConfirm: fullName,
     });

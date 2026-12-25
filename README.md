@@ -4,7 +4,9 @@ Docker private registry with **SFTP backend storage**.
 
 Refity stores image blobs and manifests on any SFTP server (e.g. Hetzner Storage Box) while keeping the standard Docker Registry v2 API (`docker push` / `docker pull`).
 
-![Dashboard](screenshot/dashboard.png)
+![Repositories by group, with recent pushes](screenshot/dashboard.png)
+
+![One image: settings, layers with sizes, platform and pulls](screenshot/image.png)
 
 <p align="center">
   <a href="https://hub.docker.com/r/troke12/refity-backend"><img alt="Docker pulls (backend)" src="https://img.shields.io/docker/pulls/troke12/refity-backend?style=flat-square"></a>
@@ -27,8 +29,15 @@ Refity stores image blobs and manifests on any SFTP server (e.g. Hetzner Storage
 - Web UI + REST API (`/api/*`) with JWT auth
 - Multi-arch support (manifest lists)
 - Async upload (optional sync mode)
-- Delete tags and images, with garbage collection that can be previewed and scheduled
-- Tag rules: keep the newest images, protect tags, make tags immutable
+- Access tokens for build servers and machines, limited to repositories and revocable one by one
+- Image details: layers, sizes, environment, command, ports, labels and Git commit; compare two tags
+- Promote or roll back by pointing a tag at another image, without a pull or push
+- Trash: deleted tags, images and repositories can be restored for a number of days
+- Garbage collection that can be previewed and scheduled
+- Tag rules: keep the newest and recently pulled images, protect tags, make tags immutable
+- History of who pushed, deleted or changed what, and pull counts per image
+- Webhooks for deployments, Discord and Slack, also for storage problems
+- Daily database backups to the same storage, with a restore command
 - Health check at `/healthz`
 
 ## Quick start
@@ -52,8 +61,25 @@ Default user: `admin`. Its random password is written on first start to
 docker compose exec backend cat /app/data/initial-admin-password
 ```
 
-Log in, change the password (at least 12 characters), then delete that file. Only admins can push;
-other accounts can pull.
+Log in, change the password (at least 12 characters), then delete that file. Admins can push; other
+accounts can pull. For build servers and other machines, create a token under **Access** instead of
+handing out the admin password:
+
+```sh
+echo "$REFITY_TOKEN" | docker login localhost:8080 -u jenkins --password-stdin
+```
+
+## Restore the database
+
+Refity backs up its database (accounts, tokens, settings, history) to the storage server every day; see
+**Storage > Backups**. The images are on the storage server already. To go back to a backup, also on a new
+server that has only the `.env` file:
+
+```sh
+docker compose stop backend
+docker compose run --rm backend ./server restore latest   # or a name from: ./server backups
+docker compose up -d
+```
 
 ## License
 

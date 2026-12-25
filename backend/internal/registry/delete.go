@@ -176,7 +176,33 @@ func DeleteTag(ctx context.Context, d *database.Database, repo, tag string) erro
 			known = true
 		}
 	}
-	removed, err := removeManifestFile(ctx, manifestPathOf(repo, tag), nil, func() error { return forgetTag(d, repo, tag) })
+	item, err := newTrashItem(ctx, d, database.TrashTag, repo)
+	if err != nil {
+		return err
+	}
+	forget := func() error { return forgetTag(d, repo, tag) }
+	removed := false
+	if item != nil {
+		// Into the trash first, with the bytes seen under the lock: that is what the tag is when it goes.
+		var trashErr error
+		removed, err = removeManifestFile(ctx, manifestPathOf(repo, tag), func(data []byte) bool {
+			item.Tags, item.Digest, item.Content = []string{tag}, manifestDigests(data)[0], string(data)
+			if img, err := d.GetImage(repo, tag); err == nil {
+				item.Size = img.Size
+			}
+			item.ID, trashErr = d.AddTrash(*item)
+			return trashErr == nil
+		}, forget)
+		if trashErr != nil {
+			return trashErr
+		}
+		if err != nil && item.ID != 0 {
+			return errors.Join(err, d.DeleteTrash(item.ID))
+		}
+	}
+	if err == nil && !removed { // no trash, or only the database still has the tag
+		removed, err = removeManifestFile(ctx, manifestPathOf(repo, tag), nil, forget)
+	}
 	if err != nil {
 		return err
 	}
@@ -184,6 +210,7 @@ func DeleteTag(ctx context.Context, d *database.Database, repo, tag string) erro
 		return ErrManifestNotFound
 	}
 	log.Printf("[DELETE] Tag %s:%s removed", repo, tag)
+	Record(ctx, d, Event{Action: ActionDeleteTag, Repository: repo, Target: tag})
 	return nil
 }
 
@@ -200,7 +227,7 @@ func forgetTag(d *database.Database, repo, tag string) error {
 // The platform manifests of a multi-arch image are released to the garbage collection: whether another
 // (possibly untagged) image shares them takes a look at every manifest in the repository. Images built
 // with a current Docker are of this kind too, because they carry a build attestation.
-func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest string) ([]string, error) {
+func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest string) (deleted []string, err error) {
 	if !ValidateRepoName(repo) || !validDigest.MatchString(digest) {
 		return nil, ErrManifestNotFound
 	}
@@ -265,7 +292,32 @@ func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest stri
 			return nil, err
 		}
 	}
-	deleted := []string{}
+	item, err := newTrashItem(ctx, d, database.TrashImage, repo)
+	if err != nil {
+		return nil, err
+	}
+	deleted = []string{}
+	if item != nil {
+		content := data
+		if !found {
+			content = tags[targets[0]]
+		}
+		item.Tags, item.Digest, item.Content = targets, digest, string(content)
+		if rec, err := imageRecord(ctx, repo, "", content); err == nil {
+			item.Size = rec.Size
+		}
+		if item.ID, err = d.AddTrash(*item); err != nil {
+			return nil, err
+		}
+		defer func() {
+			// Only the tags that really went; a delete that failed before any did is none.
+			if err != nil && len(deleted) == 0 {
+				err = errors.Join(err, d.DeleteTrash(item.ID))
+			} else if len(deleted) != len(targets) {
+				err = errors.Join(err, d.SetTrashTags(item.ID, deleted))
+			}
+		}()
+	}
 	for _, tag := range targets {
 		// The tag may have been pushed again since it was listed, so its bytes are checked once more.
 		ok, err := removeManifestFile(ctx, manifestPathOf(repo, tag), matches, func() error { return forgetTag(d, repo, tag) })
@@ -282,6 +334,11 @@ func DeleteArtifact(ctx context.Context, d *database.Database, repo, digest stri
 		}
 	}
 	log.Printf("[DELETE] Artifact %s@%s removed with %d tag(s) %v", repo, digest, len(deleted), deleted)
+	detail := ""
+	if len(deleted) > 0 {
+		detail = "with " + strings.Join(deleted, ", ")
+	}
+	Record(ctx, d, Event{Action: ActionDeleteImage, Repository: repo, Target: digest, Digest: digest, Detail: detail})
 	return deleted, nil
 }
 

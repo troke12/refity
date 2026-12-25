@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { RefreshCw, Tag, Trash2, X } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeftRight, GitCompareArrows, RefreshCw, Tag, Trash2, X } from 'lucide-react';
 import { groupsAPI, repositoriesAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural, registryHost } from '../utils/image';
 import { ActionMenu, Button, Command, CopyButton, IconButton, Notice, Pager, SearchField, SkeletonRows } from '../components/ui';
-import { useDeleteRepository } from '../components/RepositoryTable';
+import { repositoryLink, trashNote, useDeleteRepository } from '../components/RepositoryTable';
+import MoveTagDialog from '../components/MoveTagDialog';
 import { useFeedback } from '../components/Feedback';
 import DigestMark from '../components/DigestMark';
 import Shell from '../components/Shell';
@@ -39,6 +40,7 @@ function RepositoryPage() {
   const [selected, setSelected] = useState(() => new Set());
   const [hovered, setHovered] = useState(null);
   const [progress, setProgress] = useState('');
+  const [moving, setMoving] = useState(null); // the tag whose image another tag should point at
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +66,12 @@ function RepositoryPage() {
   };
 
   const all = tags || [];
+  const home = repositoryLink(group, name);
+  // The older one first, so the comparison reads as what changed since.
+  const compareLink = (a, b) => {
+    const [from, to] = a.created_at <= b.created_at ? [a, b] : [b, a];
+    return `${home}/compare?${new URLSearchParams({ from: from.name, to: to.name })}`;
+  };
   const image = `${registryHost()}/${fullName}`;
   const busy = progress !== '';
   const tagsOf = (digest) => all.filter((t) => t.digest === digest).map((t) => t.name);
@@ -110,9 +118,10 @@ function RepositoryPage() {
 
   const removeTags = async (targets) => {
     const names = targets.map((t) => t.name);
+    const note = await trashNote();
     const yes = await confirm({
       title: `Remove ${plural(names.length, 'tag')}`,
-      body: <><TagList names={names} /><p>Only the names go. The images stay and can still be pulled by digest.</p></>,
+      body: <><TagList names={names} /><p>Only the names go. The images stay and can still be pulled by digest. {names.length === 1 ? note : note.replace('restore it', 'restore them')}</p></>,
       confirmLabel: names.length === 1 ? 'Remove tag' : 'Remove tags',
     });
     if (yes) await run(targets, (t) => repositoriesAPI.deleteTag(fullName, t.name), (t) => [t.name], `Removed ${plural(names.length, 'tag')}.`);
@@ -122,6 +131,7 @@ function RepositoryPage() {
     // One request per image: deleting it takes all of its tags, also those that are not selected.
     const targets = [...new Map(chosen.map((t) => [t.digest, t])).values()];
     const names = targets.flatMap((t) => tagsOf(t.digest));
+    const note = await trashNote();
     const yes = await confirm({
       title: `Delete ${plural(targets.length, 'image')}`,
       body: (
@@ -129,7 +139,7 @@ function RepositoryPage() {
           <TagList names={names} />
           <p>
             {names.length === 1 ? 'This tag stops working' : `All ${names.length} tags stop working`} and the
-            {targets.length === 1 ? ' image' : ' images'} can no longer be pulled. This cannot be undone.
+            {targets.length === 1 ? ' image' : ' images'} can no longer be pulled. {targets.length === 1 ? note : note.replace('restore it', 'restore them')}
           </p>
         </>
       ),
@@ -201,6 +211,7 @@ function RepositoryPage() {
                     <th className="wide">Image</th>
                     <th className="num wide">Size</th>
                     <th className="wide">Pushed</th>
+                    <th className="wide" title="Last pull of the image, with any of its tags">Last pull</th>
                     <th><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
@@ -222,7 +233,7 @@ function RepositoryPage() {
                           <div className="identity">
                             <DigestMark digest={tag.digest} />
                             <div>
-                              <span className="tag-name">{tag.name}</span>
+                              <Link className="tag-name" to={`${home}/image/${encodeURIComponent(tag.name)}`}>{tag.name}</Link>
                               <small className="narrow">{formatBytes(tag.size)}, {timeAgo(tag.created_at)}{shared > 1 && `, shared by ${shared} tags`}</small>
                             </div>
                           </div>
@@ -233,6 +244,9 @@ function RepositoryPage() {
                         </td>
                         <td className="num wide">{formatBytes(tag.size)}</td>
                         <td className="wide" title={formatDate(tag.created_at)}>{timeAgo(tag.created_at)}</td>
+                        <td className="wide" title={tag.last_pull_at ? `${formatDate(tag.last_pull_at)}, ${plural(tag.pulls, 'pull')}` : undefined}>
+                          {tag.last_pull_at ? timeAgo(tag.last_pull_at) : <span className="muted">Never</span>}
+                        </td>
                         <td className="actions">
                           <CopyButton text={`docker pull ${image}:${tag.name}`} label={`Copy pull command for ${tag.name}`} />
                           {admin && (
@@ -240,6 +254,7 @@ function RepositoryPage() {
                               label={`Actions for ${tag.name}`}
                               disabled={busy}
                               items={[
+                                { label: 'Point a tag here', hint: 'Promote or roll back', icon: ArrowLeftRight, onSelect: () => setMoving(tag) },
                                 { label: 'Remove tag', hint: 'The image stays', icon: Tag, onSelect: () => removeTags([tag]) },
                                 { label: 'Delete image', hint: shared > 1 ? `With all ${shared} tags` : 'With its tag', icon: Trash2, danger: true, onSelect: () => deleteImages([tag]) },
                               ]}
@@ -257,12 +272,23 @@ function RepositoryPage() {
           {(selection.length > 0 || busy) && (
             <div className="selection-bar" role="region" aria-label="Selected tags">
               <strong aria-live="polite">{progress || `${selection.length} selected`}</strong>
+              {selection.length === 2 && !busy && (
+                <Button size="small" icon={GitCompareArrows} onClick={() => navigate(compareLink(...selection))}>Compare</Button>
+              )}
               <Button size="small" icon={Tag} disabled={busy} onClick={() => removeTags(selection)}>Remove tags</Button>
               <Button size="small" variant="danger" icon={Trash2} busy={busy} onClick={() => deleteImages(selection)}>Delete images</Button>
               <IconButton label="Clear selection" icon={X} disabled={busy} onClick={() => setSelected(new Set())} />
             </div>
           )}
         </>
+      )}
+      {moving && (
+        <MoveTagDialog
+          repository={fullName}
+          source={moving}
+          tags={all}
+          onClose={(moved) => { setMoving(null); if (moved) load(); }}
+        />
       )}
     </Shell>
   );
