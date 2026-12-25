@@ -82,6 +82,7 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/cleanup.html">Storage cleanup</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -112,9 +113,9 @@
           </header>
       <h2 id="concepts"><a class="anchor" href="docs.html" aria-label="Link to this section">#</a>Concepts</h2>
       <ul>
-        <li><strong>Group</strong> — A top-level namespace (e.g. <code>myteam</code>). You create groups in the web UI. No group is auto-created on push; if you push to a non-existent group, the push will fail. This keeps structure and access under your control.</li>
+        <li><strong>Group</strong> — A top-level namespace (e.g. <code>myteam</code>). The group is created automatically on the first push; you can also create it in the web UI.</li>
         <li><strong>Repository</strong> — A named image repository under a group, e.g. <code>myteam/myapp</code>. Created when you first push an image to that name, or as an empty repository from the UI. Names must be <code>group/name</code> using letters, digits, <code>.</code>, <code>_</code> or <code>-</code>.</li>
-        <li><strong>Tag</strong> — A named reference to a manifest (e.g. <code>latest</code>, <code>v1.2.5</code>). Tags follow the Docker grammar: up to 128 characters of letters, digits, <code>_</code>, <code>.</code> and <code>-</code>, not starting with <code>.</code> or <code>-</code>. One repository can have many tags. Deleting a tag removes the tag reference and optionally the manifest if unreferenced.</li>
+        <li><strong>Tag</strong> — A named reference to a manifest (e.g. <code>latest</code>, <code>v1.2.5</code>). Tags follow the Docker grammar: up to 128 characters of letters, digits, <code>_</code>, <code>.</code> and <code>-</code>, not starting with <code>.</code> or <code>-</code>. One repository can have many tags. Removing a tag drops only the name; deleting the image drops the manifest with all of its tags. See <a href="docs/cleanup.html">Storage cleanup</a> for how layers are freed.</li>
         <li><strong>Digest</strong> — Content-addressable hash of a blob or manifest (e.g. <code>sha256:abc123...</code>). Layers and manifests are stored on SFTP by digest. Pull by digest is supported.</li>
         <li><strong>Manifest list</strong> — Multi-architecture image: a manifest that references several platform-specific manifests. Refity supports push and pull of manifest lists; the UI shows the total size from the sum of layer sizes of the referenced manifests.</li>
       </ul>
@@ -122,7 +123,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.3.0</span>
+            <span class="ver">Refity v1.4.0</span>
           </footer>
         </article>
       </div>

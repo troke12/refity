@@ -86,7 +86,7 @@
           <div class="plate">
             <h1 id="hero-h">The first and only Docker registry with <em>SFTP</em> storage.</h1>
             <p class="lead">Harbor, Nexus and the standard Docker Registry keep images on local disk or cloud object storage. Refity stores every layer and manifest on your SFTP server. Your storage, your rules.</p>
-            <div class="plate-foot"><span class="tag">Open source &middot; v1.3.0</span><span class="barcode" aria-hidden="true"></span></div>
+            <div class="plate-foot"><span class="tag">Open source &middot; v1.4.0</span><span class="barcode" aria-hidden="true"></span></div>
           </div>
           <div class="cmd">
             <div class="cmd-head"><span class="tag">Quick start</span><button class="copy" type="button" data-copy="qs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="label">Copy</span></button></div>
@@ -175,7 +175,7 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
         </div>
         <ol class="steps">
           <li><h3>Deploy</h3><p>Run Refity and point it at your SFTP server.</p></li>
-          <li><h3>Create groups</h3><p>In the web UI, e.g. <code>myteam</code>. Groups are never auto-created on push.</p></li>
+          <li><h3>Create groups</h3><p>In the web UI, e.g. <code>myteam</code>, or let the first push create them.</p></li>
           <li><h3>Push</h3><p><code>docker login</code> as an admin, then <code>docker push</code> to <code>your-registry/myteam/app</code>.</p></li>
           <li><h3>Pull</h3><p>From anywhere, with any account. List tags and copy commands in the UI.</p></li>
         </ol>

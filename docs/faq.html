@@ -81,6 +81,7 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/cleanup.html">Storage cleanup</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -118,7 +119,7 @@
       <h3 id="faq-where-are-images-stored-on-sftp"><a class="anchor" href="docs/faq.html#faq-where-are-images-stored-on-sftp" aria-label="Link to this section">#</a>Where are images stored on SFTP?</h3>
       <p>Under <code>registry/&lt;group&gt;/&lt;repo&gt;/</code>: <code>blobs/</code> for layer blobs (by digest), and <code>manifests/</code> for manifest blobs (by digest and by tag).</p>
       <h3 id="faq-how-do-i-backup-my-registry"><a class="anchor" href="docs/faq.html#faq-how-do-i-backup-my-registry" aria-label="Link to this section">#</a>How do I backup my registry?</h3>
-      <p>Back up the SFTP storage (all blobs and manifests) and the SQLite database file (<code>refity.db</code>) if you want to preserve metadata. The database can be recreated from SFTP in principle, but backing both is simpler. See <a href="docs/backup.html">Backup &amp; restore</a> above.</p>
+      <p>Back up the SFTP storage (all blobs and manifests) and the SQLite database file (<code>refity.db</code>) if you want to preserve metadata. The database can be recreated from SFTP in principle, but backing both is simpler. See <a href="docs/backup.html">Backup &amp; restore</a>.</p>
       <h3 id="faq-can-i-change-the-backend-port"><a class="anchor" href="docs/faq.html#faq-can-i-change-the-backend-port" aria-label="Link to this section">#</a>Can I change the backend port?</h3>
       <p>Yes. Set <code>PORT</code> (e.g. <code>5001</code>). Update Docker Compose port mapping and any reverse proxy or <code>insecure-registries</code> configuration.</p>
       <h3 id="faq-why-does-the-ui-show-compressed-size-for-tags"><a class="anchor" href="docs/faq.html#faq-why-does-the-ui-show-compressed-size-for-tags" aria-label="Link to this section">#</a>Why does the UI show “compressed” size for tags?</h3>
@@ -129,7 +130,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/faq.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.3.0</span>
+            <span class="ver">Refity v1.4.0</span>
           </footer>
         </article>
       </div>

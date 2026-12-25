@@ -81,6 +81,7 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/cleanup.html">Storage cleanup</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -109,7 +110,7 @@
             <h1>Configuration</h1>
             <p class="docs-lead">Every backend and frontend environment variable.</p>
           </header>
-      <p>All configuration is via environment variables. See <code>.env.example</code> in the repo.</p>
+      <p>Server settings are environment variables. The cleanup schedule and the tag rules are set in the web UI (see <a href="docs/cleanup.html">Storage cleanup</a>). See <code>.env.example</code> in the repo.</p>
 
       <h3 id="configuration-backend-environment-variables"><a class="anchor" href="docs/configuration.html#configuration-backend-environment-variables" aria-label="Link to this section">#</a>Backend environment variables</h3>
       <div class="comparison-wrap">
@@ -135,6 +136,16 @@
             <tr><td><code>TRUSTED_PROXIES</code></td><td>Behind a CDN</td><td>Comma-separated CIDRs of proxies allowed to set <code>X-Forwarded-For</code>, added to the always-trusted loopback and private ranges. The client IP (used for login rate limits) is the rightmost untrusted hop. Add your CDN's ranges (e.g. Cloudflare). An invalid value stops the backend.</td></tr>
             <tr><td><code>CORS_ORIGINS</code></td><td>No</td><td>Comma-separated allowed origins for the API. Default: <code>http://localhost:8080</code>, <code>http://127.0.0.1:8080</code></td></tr>
 
+            <tr><td><code>SFTP_STALL_TIMEOUT</code></td><td>No</td><td>Replace an SFTP connection that makes no progress for this long. <code>0</code> = off. Default: <code>60s</code></td></tr>
+            <tr><td><code>SFTP_ACQUIRE_TIMEOUT</code></td><td>No</td><td>Longest wait for a free SFTP connection before a request fails with <code>503</code>. Default: <code>30s</code></td></tr>
+            <tr><td><code>SFTP_PARALLEL_THRESHOLD</code></td><td>No</td><td>Layers of at least this size are uploaded over several connections. <code>0</code> = off. Default: <code>8MiB</code></td></tr>
+            <tr><td><code>UPLOAD_WORKERS</code></td><td>No</td><td>Background uploads at the same time. Default: <code>4</code></td></tr>
+            <tr><td><code>SPOOL_DIR</code></td><td>No</td><td>Local queue of pushed files waiting for upload. Default: <code>&lt;data&gt;/spool</code></td></tr>
+            <tr><td><code>SPOOL_MAX_BYTES</code></td><td>No</td><td>Above this queue size, pushes wait for the upload. <code>0</code> = unlimited. Default: <code>20GiB</code></td></tr>
+            <tr><td><code>SPOOL_MIN_FREE_BYTES</code></td><td>No</td><td>Below this free disk space, pushes wait for the upload. Default: <code>2GiB</code></td></tr>
+            <tr><td><code>READ_CACHE_DIR</code></td><td>No</td><td>Local cache of pulled layers. Default: <code>&lt;data&gt;/cache</code></td></tr>
+            <tr><td><code>READ_CACHE_BYTES</code></td><td>No</td><td>Size limit of that cache. <code>0</code> = disabled. Default: <code>5GiB</code></td></tr>
+            <tr><td><code>STREAM_WRITE_TIMEOUT</code></td><td>No</td><td>Abort a download whose client accepts no data for this long. Default: <code>5m</code></td></tr>
             <tr><td><code>FTP_USAGE_ENABLED</code></td><td>No</td><td><code>true</code> only if using Hetzner Storage Box and want the usage card on the dashboard. Default: <code>false</code></td></tr>
             <tr><td><code>HCLOUD_TOKEN</code></td><td>If FTP_USAGE_ENABLED</td><td>Hetzner Cloud API token</td></tr>
             <tr><td><code>HETZNER_BOX_ID</code></td><td>If FTP_USAGE_ENABLED</td><td>Hetzner Storage Box numeric ID</td></tr>
@@ -163,7 +174,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/configuration.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.3.0</span>
+            <span class="ver">Refity v1.4.0</span>
           </footer>
         </article>
       </div>

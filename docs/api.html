@@ -81,6 +81,7 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/cleanup.html">Storage cleanup</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
         </div>
@@ -124,8 +125,15 @@
         <li><code>GET /api/groups/:group/repositories</code> — List repositories in a group (with tags).</li>
         <li><code>GET /api/groups/:group/repositories/:repo/tags</code> — List tags for a repository.</li>
         <li><code>DELETE /api/repositories/:name</code> — Delete a repository (admin; name is <code>group/repo</code>, URL-encoded as <code>group%2Frepo</code>). Unknown names return <code>404</code>, invalid names <code>400</code>.</li>
-        <li><code>DELETE /api/repositories/:name/tags/:tag</code> — Delete a tag (admin).</li>
+        <li><code>DELETE /api/repositories/:name/tags/:tag</code> — Remove a tag (admin). The image stays.</li>
+        <li><code>DELETE /api/repositories/:name/artifacts/:digest</code> — Delete an image and all of its tags (admin). <code>409</code> while a tagged multi-arch image needs it.</li>
+        <li><code>POST /api/maintenance/gc</code> — Start a garbage collection (admin). Report only unless <code>?remove=true</code>; <code>?repository=group/repo</code> limits it, <code>?untagged=true</code> includes images without a tag. <code>GET</code> returns the progress or the last result.</li>
+        <li><code>GET</code> / <code>PUT /api/maintenance/gc/schedule</code> — Cleanup schedule (admin): <code>interval_days</code> (0 = off), <code>untagged</code>, <code>next_run_at</code>.</li>
+        <li><code>GET</code> / <code>PUT /api/maintenance/tag-policy</code> — Tag rules (admin): <code>keep_last</code>, <code>protected_tags</code>, <code>excluded_repositories</code>, <code>immutable_tags</code>.</li>
+        <li><code>POST /api/maintenance/sync-tags</code> — Report tags that exist only in storage or only in the database (admin); <code>?apply=true</code> adds missing database entries.</li>
+        <li><code>POST /api/maintenance/audit-blobs</code> — Check stored layers against their digests (admin); <code>?remove=true</code> deletes damaged ones, which then have to be pushed again.</li>
         <li><code>GET /api/ftp/usage</code> — Hetzner Storage Box usage (only when <code>FTP_USAGE_ENABLED=true</code>).</li>
+        <li><code>GET /healthz</code> — Health check without login. <code>503</code> only when the database fails; an unreachable storage server is reported as <code>storage: unavailable</code>.</li>
       </ul>
       <p>Example: login and get dashboard:</p>
       <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash"># Login
@@ -139,7 +147,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/dashboard</c
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/api.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.3.0</span>
+            <span class="ver">Refity v1.4.0</span>
           </footer>
         </article>
       </div>

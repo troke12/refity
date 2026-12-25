@@ -68,9 +68,11 @@
           <li><span class="swatch" aria-hidden="true"></span><h3>Docker Registry v2 API</h3><p>Fully compatible with the Docker Registry HTTP API v2. Works with <code>docker push</code>, <code>docker pull</code>, and standard Docker CLI and CI tools.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Modern web UI</h3><p>React interface to browse groups and repositories, list tags, see sizes and dates, copy <code>docker pull</code> commands, and manage repos. Responsive for mobile and tablet.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Authentication &amp; roles</h3><p>Revocable JWT sessions for the web UI, <code>docker login</code> for the registry, admin-only push and delete, and per-IP login rate limits. Optional Hetzner Storage Box usage dashboard (can be disabled if you don’t use Hetzner).</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Multi-architecture</h3><p>Manifest lists and multi-arch images are supported. Tag sizes reflect real layer data (compressed size). Delete tags or entire repos from the UI.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Multi-architecture</h3><p>Manifest lists and multi-arch images are supported. Tag sizes reflect real layer data (compressed size). Delete tags, images or entire repos from the UI.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Easy deploy</h3><p>Docker Compose ready. Go backend, React frontend. SQLite for metadata, no extra databases. Sync or async SFTP upload, configurable via env.</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Group-based layout</h3><p>Organize repos in groups (e.g. <code>myteam/app</code>). No auto-create: you create groups in the UI first, so you control structure and access.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Group-based layout</h3><p>Organize repos in groups (e.g. <code>myteam/app</code>). Create groups in the web UI, or let an admin's first push create them.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Storage cleanup</h3><p>Garbage collection removes layers no image needs, with a preview before anything is deleted and an optional schedule.</p></li>
+          <li><span class="swatch" aria-hidden="true"></span><h3>Tag rules</h3><p>Keep the newest N images per repository, protect tags such as <code>latest</code>, and make release tags immutable.</p></li>
           <li><span class="swatch" aria-hidden="true"></span><h3>Digest validation</h3><p>Blob and manifest digests are validated. Ensures image integrity and compatibility with Docker clients.</p></li>
         </ul>
       </div>
@@ -83,7 +85,7 @@
           <p class="lead">Totals, groups and storage usage at a glance. Open a group to list its repositories and tags, and copy the exact <code>docker pull</code> command.</p>
         </div>
         <figure class="ui-shot">
-          <div class="frame"><img src="img/dashboard.webp" width="1280" height="540" alt="Refity dashboard: totals for images, groups and size, Storage Box usage, and the list of groups" loading="lazy" decoding="async" /></div>
+          <div class="frame"><img src="img/dashboard.webp" width="1280" height="602" alt="Refity registry overview: groups with their repositories, number of tags, size and last push" loading="lazy" decoding="async" /></div>
           <figcaption>Dashboard from the Refity repository screenshots.</figcaption>
         </figure>
       </div>

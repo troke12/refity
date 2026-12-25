@@ -81,6 +81,7 @@
           <p class="side-title">Using Refity</p>
           <ul>
             <li><a href="docs/usage.html">Using the registry</a></li>
+            <li><a href="docs/cleanup.html">Storage cleanup</a></li>
             <li><a href="docs/architecture.html" aria-current="page" class="active">Architecture</a></li>
           </ul>
         </div>
@@ -114,7 +115,7 @@
         <li><strong>Backend (Go)</strong> — Port 5000. Serves the Docker Registry API (<code>/v2/*</code>) and a REST API for the web UI (<code>/api/*</code>). Uses a local driver for buffering during push, then uploads blobs and manifests to SFTP. Metadata (repos, tags, image sizes) is stored in SQLite.</li>
         <li><strong>Frontend (React + Vite)</strong> — Port 8080 inside the container. Web UI for login, dashboard, groups, repositories, and tag listing. nginx serves the UI and proxies <code>/api</code> and <code>/v2</code> to the backend.</li>
       </ul>
-      <p><strong>Push flow:</strong> Docker client pushes layers and manifest to the backend. The backend writes layers to local temp storage (or streams in sync mode), then uploads to SFTP. Manifest is stored on SFTP by digest and by tag. Metadata is written to SQLite. Dashboard cache is invalidated so the UI reflects the new image.</p>
+      <p><strong>Push flow:</strong> Docker client pushes layers and manifest to the backend. The backend writes layers to a local queue on disk, answers the client, and uploads to SFTP in the background; pending uploads survive a restart. In sync mode it answers after the upload. Manifest is stored on SFTP by digest and by tag. Metadata is written to SQLite. Dashboard cache is invalidated so the UI reflects the new image.</p>
       <p><strong>Pull flow:</strong> Docker client requests manifest and blobs. The backend reads from SFTP (and serves from local cache when available) and returns them. No SQLite involved for pull.</p>
 
       <h3 id="architecture-system-overview"><a class="anchor" href="docs/architecture.html#architecture-system-overview" aria-label="Link to this section">#</a>System overview</h3>
@@ -145,11 +146,11 @@
   Frontend->>Backend: /api/* (JWT)
   Backend->>SQLite: read metadata
   Backend-->>Frontend: JSON</pre>
-          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/usage.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Using the registry</span></a><a class="pager-next" href="docs/api.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>API reference</span></a></nav>
+          <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/cleanup.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Storage cleanup</span></a><a class="pager-next" href="docs/api.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>API reference</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/architecture.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.3.0</span>
+            <span class="ver">Refity v1.4.0</span>
           </footer>
         </article>
       </div>
