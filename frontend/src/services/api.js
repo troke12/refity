@@ -160,8 +160,8 @@ export const groupsAPI = {
 };
 
 export const maintenanceAPI = {
-  gcStatus: async () => {
-    const response = await api.get('/api/maintenance/gc');
+  gcStatus: async (logAfter) => {
+    const response = await api.get('/api/maintenance/gc', { params: { log_after: logAfter } });
     return response.data;
   },
   startGC: async ({ remove, untagged }) => {

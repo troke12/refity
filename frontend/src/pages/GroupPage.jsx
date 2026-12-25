@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { groupsAPI, isAdmin } from '../services/api';
 import { PAGE_SIZE } from '../hooks/useListView';
 import { errorMessage, plural, registryHost } from '../utils/image';
 import { Button, Command, Notice, SearchField, SkeletonRows } from '../components/ui';
 import DeleteGroupDialog from '../components/DeleteGroupDialog';
-import RepositoryTable, { summarize, useRepositoryView } from '../components/RepositoryTable';
+import RepositoryTable, { UNGROUPED, repositoryLink, summarize, useRepositoryView } from '../components/RepositoryTable';
 import Shell from '../components/Shell';
 
 const NONE = [];
@@ -59,7 +59,7 @@ function GroupPage() {
       {!data && !error && <SkeletonRows rows={4} />}
       {data?.ownTags > 0 && (
         <Notice kind="warning">
-          {plural(data.ownTags, 'tag')} in <strong>{group}</strong> {data.ownTags === 1 ? 'was' : 'were'} pushed without a group, so no repository lists {data.ownTags === 1 ? 'it' : 'them'}.
+          {plural(data.ownTags, 'tag')} in <strong>{group}</strong> {data.ownTags === 1 ? 'was' : 'were'} pushed without a group, so no repository lists {data.ownTags === 1 ? 'it' : 'them'}. <Link to={repositoryLink(group, UNGROUPED)}>Show {data.ownTags === 1 ? 'it' : 'them'}</Link>.
           Pulling <code>{registryHost()}/{group}</code> still works. Deleting this group deletes {data.ownTags === 1 ? 'it' : 'them'} too.
         </Notice>
       )}

@@ -11,6 +11,12 @@ import DigestMark from './DigestMark';
 
 export const repositoryLink = (group, name) => `/group/${encodeURIComponent(group)}/repository/${encodeURIComponent(name)}`;
 
+// Images pushed without a group ("app:v1") share their name with a group. Their pages use this name, which
+// no real repository can have.
+export const UNGROUPED = '_';
+export const fullNameOf = (group, name) => (name === UNGROUPED ? group : `${group}/${name}`);
+export const titleOf = (name) => (name === UNGROUPED ? 'Images without a repository' : name);
+
 const newestTag = (tags) => tags.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
 
 // What a delete dialog says about getting things back.

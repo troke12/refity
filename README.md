@@ -76,6 +76,7 @@ Refity backs up its database (accounts, tokens, settings, history) to the storag
 server that has only the `.env` file:
 
 ```sh
+# if your docker-compose.yml calls the service refity-backend, use that name
 docker compose stop backend
 docker compose run --rm backend ./server restore latest   # or a name from: ./server backups
 docker compose up -d

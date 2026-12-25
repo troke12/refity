@@ -37,4 +37,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: git fetch --depth=1 origin gh-pages:refs/remotes/origin/gh-pages || true
+      - run: npm run check:design
       - run: npm run build

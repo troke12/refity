@@ -7,7 +7,7 @@ import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural, registryHost } from '../utils/image';
 import { commitOf, envMap, platformName, realLayers, settingsOf, stepText } from '../utils/inspect';
 import { Button, Command, CopyButton, Notice, SkeletonRows } from '../components/ui';
-import { repositoryLink } from '../components/RepositoryTable';
+import { fullNameOf, repositoryLink, titleOf } from '../components/RepositoryTable';
 import DigestMark from '../components/DigestMark';
 import MoveTagDialog from '../components/MoveTagDialog';
 import Shell from '../components/Shell';
@@ -63,7 +63,7 @@ function Pairs({ title, pairs }) {
 
 function ImagePage() {
   const { groupName: group, repoName: name, reference } = useParams();
-  const fullName = `${group}/${name}`;
+  const fullName = fullNameOf(group, name);
   const home = repositoryLink(group, name);
   const navigate = useNavigate();
   const [image, setImage] = useState(null);
@@ -101,7 +101,7 @@ function ImagePage() {
       crumbs={[
         { to: '/', label: 'Registry' },
         { to: `/group/${encodeURIComponent(group)}`, label: group },
-        { to: home, label: name },
+        { to: home, label: titleOf(name) },
       ]}
       actions={image && (
         <>

@@ -1,0 +1,73 @@
+/* Refity's design tokens, described in DESIGN.md. The website (branch gh-pages) uses a copy of this file:
+   change a value here, then run `npm run check:design`, which says what else has to follow. */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --sunken: #e9eeee;
+  --ink: #13211f;
+  --ink-2: #4e5f5d;
+  --line: #dbe2e1;
+  --line-strong: #a9b6b4;
+  --accent: #0b5766;
+  --accent-hover: #084552;
+  --on-accent: #ffffff;
+  --accent-soft: #dcecef;
+  --danger: #ab2a1f;
+  --danger-solid: #b83227;
+  --danger-solid-hover: #982319;
+  --danger-soft: #fae7e4;
+  --warning: #7a4f00;
+  --warning-soft: #fdf0d2;
+  --success: #1d6a3c;
+  --success-soft: #dff1e5;
+  --shadow: 0 12px 32px -8px rgb(16 40 38 / 0.24), 0 2px 6px rgb(16 40 38 / 0.08);
+
+  --box-rust: #b4472f;
+  --box-ochre: #d79a2e;
+  --box-petrol: #12707f;
+  --box-navy: #27456f;
+  --box-moss: #6b8a4b;
+  --box-bone: #c9bfa8;
+  --box-slate: #7b8b95;
+  --box-plum: #7c4058;
+
+  /* The dark backdrop of the sign-in page, and of the website's opening and closing sections */
+  --scene: #0c2f38;
+  --on-scene: #eef6f6;
+  --on-scene-2: #b4cfd2;
+
+  --radius: 6px;
+  --sans: 'Archivo Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e1617;
+  --surface: #152021;
+  --sunken: #1d2a2b;
+  --ink: #e7efee;
+  --ink-2: #a0b2b0;
+  --line: #263536;
+  --line-strong: #526566;
+  --accent: #66c5d4;
+  --accent-hover: #8ad5e1;
+  --on-accent: #06262c;
+  --accent-soft: #17363c;
+  --danger: #ff9488;
+  --danger-solid: #c23a2e;
+  --danger-solid-hover: #d64a3d;
+  --danger-soft: #3a1d1a;
+  --warning: #f0c26a;
+  --warning-soft: #33290f;
+  --success: #7fd09b;
+  --success-soft: #16301f;
+  --shadow: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  --box-rust: #c4563d;
+  --box-petrol: #1d8797;
+  --box-navy: #3f659b;
+  --box-plum: #96526c;
+  color-scheme: dark;
+}

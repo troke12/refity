@@ -137,7 +137,7 @@ function Backups() {
             )}
             <section className="block restore">
               <h2>Restore a backup</h2>
-              <p>On the server, in the folder with docker-compose.yml. It also works on a new server that has only the .env file. The current database is kept under another name.</p>
+              <p>On the server, in the folder with docker-compose.yml. It also works on a new server that has only the .env file. The current database is kept under another name. If your docker-compose.yml calls the service <code>refity-backend</code>, use that name instead of <code>backend</code>.</p>
               <Command text="docker compose stop backend" />
               <Command text="docker compose run --rm backend ./server restore latest" />
               <Command text="docker compose up -d" />

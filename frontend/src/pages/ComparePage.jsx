@@ -7,7 +7,7 @@ import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural } from '../utils/image';
 import { changes, commitOf, envMap, platformName, realLayers, settingsOf, stepText } from '../utils/inspect';
 import { IconButton, Notice, SkeletonRows } from '../components/ui';
-import { repositoryLink } from '../components/RepositoryTable';
+import { fullNameOf, repositoryLink, titleOf } from '../components/RepositoryTable';
 import Shell from '../components/Shell';
 
 function LayerList({ title, sign, layers }) {
@@ -100,7 +100,7 @@ function Comparison({ from, to, names }) {
 
 function ComparePage() {
   const { groupName: group, repoName: name } = useParams();
-  const fullName = `${group}/${name}`;
+  const fullName = fullNameOf(group, name);
   const [params, setParams] = useSearchParams();
   const from = params.get('from') || '';
   const to = params.get('to') || '';
@@ -137,12 +137,12 @@ function ComparePage() {
 
   return (
     <Shell
-      title={`Compare ${name}`}
+      title={`Compare ${titleOf(name)}`}
       heading="Compare"
       crumbs={[
         { to: '/', label: 'Registry' },
         { to: `/group/${encodeURIComponent(group)}`, label: group },
-        { to: repositoryLink(group, name), label: name },
+        { to: repositoryLink(group, name), label: titleOf(name) },
       ]}
     >
       <div className="compare-choice">
