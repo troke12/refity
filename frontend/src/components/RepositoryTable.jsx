@@ -4,7 +4,8 @@ import { repositoriesAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural } from '../utils/image';
-import { ActionMenu } from './ui';
+import { PAGE_SIZE, useListView } from '../hooks/useListView';
+import { ActionMenu, Pager, SortHeader } from './ui';
 import { useFeedback } from './Feedback';
 import DigestMark from './DigestMark';
 
@@ -34,72 +35,82 @@ export function useDeleteRepository() {
   };
 }
 
-function RepositoryTable({ groups, showGroups, onDeleted }) {
+// What the tables show of a repository.
+export const summarize = (group, { name, tags }) => {
+  const list = tags ?? [];
+  return {
+    group,
+    name,
+    fullName: `${group}/${name}`,
+    tagCount: list.length,
+    size: list.reduce((sum, t) => sum + (t.size ?? 0), 0),
+    newest: newestTag(list),
+  };
+};
+
+const COLUMNS = {
+  name: (r) => r.fullName,
+  tags: (r) => r.tagCount,
+  size: (r) => r.size,
+  pushed: (r) => r.newest?.created_at ?? '',
+};
+const textOf = (r) => r.fullName;
+
+export const useRepositoryView = (repositories) => useListView(repositories, { columns: COLUMNS, textOf, defaultSort: 'pushed' });
+
+function RepositoryTable({ view, showGroup, onDeleted }) {
   const deleteRepository = useDeleteRepository();
   const admin = isAdmin();
-  const columns = admin ? 5 : 4;
 
+  if (view.total === 0) return <p className="no-match">No repository matches “{view.search}”.</p>;
   return (
-    <div className="table-frame">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Repository</th>
-            <th className="num wide">Tags</th>
-            <th className="num wide" title="Sum over all tags. Layers that images share are counted more than once.">Size of tags</th>
-            <th className="wide">Last push</th>
-            {admin && <th><span className="sr-only">Actions</span></th>}
-          </tr>
-        </thead>
-        {groups.map((group) => (
-          <tbody key={group.name}>
-            {showGroups && (
-              <tr className="group-row">
-                <th colSpan={columns} scope="rowgroup">
-                  <Link to={`/group/${encodeURIComponent(group.name)}`}>{group.name}</Link>
-                  <span>{group.failed ? 'could not be loaded' : plural(group.repositories.length, 'repository', 'repositories')}</span>
-                </th>
-              </tr>
-            )}
-            {group.repositories.map((repo) => {
-              const tags = repo.tags ?? [];
-              const newest = newestTag(tags);
-              const size = formatBytes(tags.reduce((sum, t) => sum + (t.size ?? 0), 0));
-              const fullName = `${group.name}/${repo.name}`;
-              return (
-                <tr key={fullName} className="is-link">
-                  <td>
-                    <div className="identity">
-                      <DigestMark digest={newest?.digest} />
-                      <div>
-                        <Link className="row-link" to={repositoryLink(group.name, repo.name)}>{repo.name}</Link>
-                        <small className="narrow">{plural(tags.length, 'tag')}, {size}{newest && `, ${timeAgo(newest.created_at)}`}</small>
-                      </div>
+    <>
+      <div className="table-frame">
+        <table className="table">
+          <thead>
+            <tr>
+              <SortHeader view={view} column="name">Repository</SortHeader>
+              <SortHeader view={view} column="tags" className="num wide">Tags</SortHeader>
+              <SortHeader view={view} column="size" className="num wide" title="Sum over all tags. Layers that images share are counted more than once.">Size of tags</SortHeader>
+              <SortHeader view={view} column="pushed" className="wide">Last push</SortHeader>
+              {admin && <th><span className="sr-only">Actions</span></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {view.visible.map(({ group, name, fullName, tagCount, size, newest }) => (
+              <tr key={fullName} className="is-link">
+                <td>
+                  <div className="identity">
+                    <DigestMark digest={newest?.digest} />
+                    <div>
+                      <Link className="row-link" to={repositoryLink(group, name)}>{showGroup && <span className="in-group">{group}/</span>}{name}</Link>
+                      <small className="narrow">{plural(tagCount, 'tag')}, {formatBytes(size)}{newest && `, ${timeAgo(newest.created_at)}`}</small>
                     </div>
+                  </div>
+                </td>
+                <td className="num wide">{tagCount.toLocaleString('en')}</td>
+                <td className="num wide">{formatBytes(size)}</td>
+                <td className="wide" title={newest ? formatDate(newest.created_at) : undefined}>{newest ? timeAgo(newest.created_at) : 'Never'}</td>
+                {admin && (
+                  <td className="actions">
+                    <ActionMenu
+                      label={`Actions for ${fullName}`}
+                      items={[{
+                        label: 'Delete repository',
+                        icon: Trash2,
+                        danger: true,
+                        onSelect: async () => { if (await deleteRepository(fullName, tagCount)) onDeleted(); },
+                      }]}
+                    />
                   </td>
-                  <td className="num wide">{tags.length.toLocaleString('en')}</td>
-                  <td className="num wide">{size}</td>
-                  <td className="wide" title={newest ? formatDate(newest.created_at) : undefined}>{newest ? timeAgo(newest.created_at) : 'Never'}</td>
-                  {admin && (
-                    <td className="actions">
-                      <ActionMenu
-                        label={`Actions for ${fullName}`}
-                        items={[{
-                          label: 'Delete repository',
-                          icon: Trash2,
-                          danger: true,
-                          onSelect: async () => { if (await deleteRepository(fullName, tags.length)) onDeleted(); },
-                        }]}
-                      />
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+                )}
+              </tr>
+            ))}
           </tbody>
-        ))}
-      </table>
-    </div>
+        </table>
+      </div>
+      <Pager label="Repository pages" page={view.page} pageSize={PAGE_SIZE} total={view.total} onPage={view.setPage} />
+    </>
   );
 }
 

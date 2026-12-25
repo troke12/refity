@@ -137,6 +137,10 @@ export const groupsAPI = {
     const response = await api.post('/api/groups', { name });
     return response.data;
   },
+  delete: async (groupName) => {
+    const response = await api.delete(`/api/groups/${encodeURIComponent(groupName)}`);
+    return response.data;
+  },
   getRepositories: async (groupName) => {
     const response = await api.get(`/api/groups/${encodeURIComponent(groupName)}/repositories`);
     return response.data;

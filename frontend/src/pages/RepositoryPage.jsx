@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { RefreshCw, Search, Tag, Trash2, X } from 'lucide-react';
+import { RefreshCw, Tag, Trash2, X } from 'lucide-react';
 import { groupsAPI, repositoriesAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural, registryHost } from '../utils/image';
-import { ActionMenu, Button, Command, CopyButton, IconButton, Notice, SkeletonRows } from '../components/ui';
+import { ActionMenu, Button, Command, CopyButton, IconButton, Notice, Pager, SearchField, SkeletonRows } from '../components/ui';
 import { useDeleteRepository } from '../components/RepositoryTable';
 import { useFeedback } from '../components/Feedback';
 import DigestMark from '../components/DigestMark';
@@ -175,16 +175,7 @@ function RepositoryPage() {
       {all.length > 0 && (
         <>
           <div className="toolbar">
-            <label className="search">
-              <Search aria-hidden="true" />
-              <input
-                type="search"
-                placeholder="Find a tag or digest"
-                aria-label="Find a tag or digest"
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              />
-            </label>
+            <SearchField label="Find a tag or digest" value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
             {query && <span className="muted">{plural(matching.length, 'match', 'matches')}</span>}
             <Command text={`docker pull ${image}:${(all.find((t) => t.name === 'latest') || all[0]).name}`} />
           </div>
@@ -262,13 +253,7 @@ function RepositoryPage() {
               </table>
             </div>
           )}
-          {pageCount > 1 && (
-            <nav className="pager" aria-label="Tag pages">
-              <span className="muted">{currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + visible.length} of {matching.length}</span>
-              <Button size="small" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
-              <Button size="small" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>Next</Button>
-            </nav>
-          )}
+          <Pager label="Tag pages" page={currentPage} pageSize={PAGE_SIZE} total={matching.length} onPage={setPage} />
           {(selection.length > 0 || busy) && (
             <div className="selection-bar" role="region" aria-label="Selected tags">
               <strong aria-live="polite">{progress || `${selection.length} selected`}</strong>

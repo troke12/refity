@@ -74,6 +74,11 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 
+	if strings.HasPrefix(path, "/api/groups/") && req.Method == http.MethodDelete {
+		auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.DeleteGroupHandler)).ServeHTTP(w, req)
+		return
+	}
+
 	// Group repositories routes (require JWT)
 	if strings.HasPrefix(path, "/api/groups/") && strings.HasSuffix(path, "/repositories") && req.Method == http.MethodGet {
 		auth.JWTMiddleware(http.HandlerFunc(r.apiHandler.GetRepositoriesByGroupHandler)).ServeHTTP(w, req)

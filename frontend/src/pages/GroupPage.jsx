@@ -1,21 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
-import { groupsAPI } from '../services/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { RefreshCw, Trash2 } from 'lucide-react';
+import { groupsAPI, isAdmin } from '../services/api';
+import { PAGE_SIZE } from '../hooks/useListView';
 import { errorMessage, plural, registryHost } from '../utils/image';
-import { Button, Command, Notice, SkeletonRows } from '../components/ui';
-import RepositoryTable from '../components/RepositoryTable';
+import { Button, Command, Notice, SearchField, SkeletonRows } from '../components/ui';
+import DeleteGroupDialog from '../components/DeleteGroupDialog';
+import RepositoryTable, { summarize, useRepositoryView } from '../components/RepositoryTable';
 import Shell from '../components/Shell';
+
+const NONE = [];
 
 function GroupPage() {
   const { groupName: group } = useParams();
-  const [repositories, setRepositories] = useState(null);
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setRepositories((await groupsAPI.getRepositories(group)).repositories || []);
+      const { repositories, own_tags: ownTags } = await groupsAPI.getRepositories(group);
+      setData({ repositories: repositories || [], ownTags });
       setError('');
     } catch (e) {
       setError(errorMessage(e));
@@ -23,7 +30,7 @@ function GroupPage() {
   }, [group]);
 
   useEffect(() => {
-    setRepositories(null);
+    setData(null);
     load();
   }, [load]);
 
@@ -33,23 +40,59 @@ function GroupPage() {
     setIsRefreshing(false);
   };
 
+  const repositories = useMemo(() => data?.repositories.map((r) => summarize(group, r)) ?? NONE, [data, group]);
+  const view = useRepositoryView(repositories);
+
   return (
     <Shell
       title={group}
       crumbs={[{ to: '/', label: 'Registry' }]}
-      summary={repositories && plural(repositories.length, 'repository', 'repositories')}
-      actions={<Button icon={RefreshCw} busy={isRefreshing} onClick={refresh}>Refresh</Button>}
+      summary={data && `${plural(repositories.length, 'repository', 'repositories')} with ${plural(repositories.reduce((n, r) => n + r.tagCount, 0), 'tag')}`}
+      actions={(
+        <>
+          <Button icon={RefreshCw} busy={isRefreshing} onClick={refresh}>Refresh</Button>
+          {isAdmin() && <Button variant="delete" icon={Trash2} onClick={() => setIsDeleting(true)}>Delete group</Button>}
+        </>
+      )}
     >
       {error && <Notice action={<Button size="small" onClick={refresh}>Try again</Button>}>This group could not be loaded: {error}</Notice>}
-      {!repositories && !error && <SkeletonRows rows={4} />}
-      {repositories?.length === 0 && (
+      {!data && !error && <SkeletonRows rows={4} />}
+      {data?.ownTags > 0 && (
+        <Notice kind="warning">
+          {plural(data.ownTags, 'tag')} in <strong>{group}</strong> {data.ownTags === 1 ? 'was' : 'were'} pushed without a group, so no repository lists {data.ownTags === 1 ? 'it' : 'them'}.
+          Pulling <code>{registryHost()}/{group}</code> still works. Deleting this group deletes {data.ownTags === 1 ? 'it' : 'them'} too.
+        </Notice>
+      )}
+      {data && repositories.length === 0 && (
         <div className="empty">
-          <h2>This group is empty</h2>
-          <p>Push an image with the group in its name to add a repository.</p>
+          <h2>This group has no repositories</h2>
+          <p>Push an image with the group in its name to add one.</p>
           <Command text={`docker push ${registryHost()}/${group}/my-app:v1`} />
         </div>
       )}
-      {repositories?.length > 0 && <RepositoryTable groups={[{ name: group, repositories }]} onDeleted={load} />}
+      {repositories.length > 0 && (
+        <>
+          {(repositories.length > PAGE_SIZE / 2 || view.query) && (
+            <div className="toolbar">
+              <SearchField label={`Find a repository in ${group}`} value={view.search} onChange={view.setSearch} />
+              {view.query && <span className="muted" role="status">{plural(view.total, 'match', 'matches')}</span>}
+            </div>
+          )}
+          <RepositoryTable view={view} onDeleted={load} />
+        </>
+      )}
+      {isDeleting && (
+        <DeleteGroupDialog
+          group={group}
+          onClose={async (changed) => {
+            setIsDeleting(false);
+            if (!changed) return;
+            const { groups } = await groupsAPI.getAll().catch(() => ({}));
+            if (groups && !groups.includes(group)) navigate('/');
+            else load();
+          }}
+        />
+      )}
     </Shell>
   );
 }

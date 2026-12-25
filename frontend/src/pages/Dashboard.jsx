@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { dashboardAPI, ftpAPI, groupsAPI, isAdmin } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { errorMessage, plural, registryHost } from '../utils/image';
-import { Button, Command, Notice, SkeletonRows } from '../components/ui';
+import { Button, Command, Notice, SearchField, SkeletonRows } from '../components/ui';
 import { useFeedback } from '../components/Feedback';
 import CreateGroupDialog from '../components/CreateGroupDialog';
-import RepositoryTable from '../components/RepositoryTable';
+import GroupTable from '../components/GroupTable';
+import RecentPushes from '../components/RecentPushes';
+import RepositoryTable, { summarize, useRepositoryView } from '../components/RepositoryTable';
 import Shell from '../components/Shell';
 
 const USAGE_REFRESH_MS = 2 * 60 * 1000;
@@ -73,7 +75,6 @@ function Dashboard() {
   const [groups, setGroups] = useState(null);
   const [error, setError] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [search, setSearch] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
   const load = useCallback(async () => {
@@ -81,7 +82,8 @@ function Dashboard() {
       const summary = await dashboardAPI.get();
       const loaded = await Promise.all((summary.groups || []).map(async ({ name }) => {
         try {
-          return { name, repositories: (await groupsAPI.getRepositories(name)).repositories || [] };
+          const { repositories, own_tags: ownTags } = await groupsAPI.getRepositories(name);
+          return { name, repositories: repositories || [], ownTags };
         } catch {
           return { name, repositories: [], failed: true };
         }
@@ -104,19 +106,15 @@ function Dashboard() {
     setIsRefreshing(false);
   };
 
-  const query = search.trim().toLowerCase();
-  const shown = query
-    ? (groups || [])
-      .map((g) => ({ ...g, repositories: g.repositories.filter((r) => `${g.name}/${r.name}`.toLowerCase().includes(query)) }))
-      .filter((g) => g.repositories.length > 0 || g.name.toLowerCase().includes(query))
-    : groups;
+  const repositories = useMemo(() => (groups || []).flatMap((g) => g.repositories.map((r) => summarize(g.name, r))), [groups]);
+  const view = useRepositoryView(repositories);
 
   return (
     <Shell
       title="Registry"
       summary={data && groups && (
         <>
-          {plural(groups.reduce((n, g) => n + g.repositories.length, 0), 'repository', 'repositories')} with{' '}
+          {plural(repositories.length, 'repository', 'repositories')} with{' '}
           {plural(data.total_images, 'tag')}, <span title="Layers that images share are counted more than once.">{formatBytes(data.total_size)} in total</span>
         </>
       )}
@@ -142,15 +140,18 @@ function Dashboard() {
       {groups?.length > 0 && (
         <>
           <div className="toolbar">
-            <label className="search">
-              <Search aria-hidden="true" />
-              <input type="search" placeholder="Find a repository" aria-label="Find a repository" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </label>
+            <SearchField label="Find a repository" value={view.search} onChange={view.setSearch} />
+            {view.query && <span className="muted" role="status">{plural(view.total, 'match', 'matches')}</span>}
             <StorageUsage />
           </div>
-          {shown.length > 0
-            ? <RepositoryTable groups={shown} showGroups onDeleted={load} />
-            : <p className="no-match">No repository matches “{search}”.</p>}
+          {view.query
+            ? <RepositoryTable view={view} showGroup onDeleted={load} />
+            : (
+              <div className="overview">
+                <GroupTable groups={groups} onDeleted={load} />
+                <RecentPushes repositories={repositories} />
+              </div>
+            )}
         </>
       )}
       {isCreating && (
