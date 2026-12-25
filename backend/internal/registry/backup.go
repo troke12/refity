@@ -76,6 +76,15 @@ func loadBackupSettings(d *database.Database) (BackupSettings, error) {
 	return s, json.Unmarshal([]byte(v), &s)
 }
 
+// loadJSONSetting reads a setting into v and reports whether there is one.
+func loadJSONSetting(d *database.Database, key string, v any) (bool, error) {
+	text, ok, err := d.GetSetting(key)
+	if err != nil || !ok {
+		return false, err
+	}
+	return true, json.Unmarshal([]byte(text), v)
+}
+
 func saveJSONSetting(d *database.Database, key string, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {

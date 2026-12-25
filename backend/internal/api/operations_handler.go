@@ -396,3 +396,111 @@ func (h *APIHandler) MoveTagHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "digest": digest})
 }
+
+// DockerHubHandler serves /api/maintenance/docker-hub, the settings of the Docker Hub cache. The token of
+// the account is never sent back; a PUT without one keeps it.
+func (h *APIHandler) DockerHubHandler(w http.ResponseWriter, r *http.Request) {
+	old, err := registry.LoadMirrorSettings(h.db)
+	if err != nil {
+		failWith(w, "reading the Docker Hub settings", err)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": old.Enabled, "group": old.Group, "username": old.Username,
+			"has_password": old.Password != "", "unused_days": old.UnusedDays})
+	case http.MethodPut:
+		s := old
+		s.Password = ""
+		if !readJSON(w, r, &s) {
+			return
+		}
+		s.Group, s.Username = strings.TrimSpace(s.Group), strings.TrimSpace(s.Username)
+		if s.Password == "" && s.Username == old.Username {
+			s.Password = old.Password
+		}
+		err := registry.SaveMirrorSettings(r.Context(), h.db, s)
+		var invalid *registry.InvalidError
+		if errors.As(err, &invalid) || errors.Is(err, registry.ErrMirrorLogin) {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err != nil {
+			failWith(w, "saving the Docker Hub settings", err)
+			return
+		}
+		h.InvalidateDashboardCache()
+		detail := "off"
+		if s.Enabled {
+			detail = "on, as group " + s.Group
+		}
+		h.record(r, registry.Event{Action: registry.ActionChangeSetting, Target: "Docker Hub cache", Detail: detail})
+		writeJSON(w, http.StatusOK, map[string]any{"success": true})
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// CopyHandler serves /api/maintenance/copy, the copy of everything on a second storage: GET is the settings
+// and the progress, PUT saves the settings, POST starts a run and DELETE stops it. The password is never
+// sent back; a PUT without one keeps it, unless the server changes.
+func (h *APIHandler) CopyHandler(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		s, err := registry.LoadCopySettings(h.db)
+		if err != nil {
+			failWith(w, "reading the settings of the second copy", err)
+			return
+		}
+		st, err := registry.LoadCopyStatus(h.db)
+		if err != nil {
+			failWith(w, "reading the last copy", err)
+			return
+		}
+		settings := map[string]any{"enabled": s.Enabled, "host": s.Host, "port": s.Port, "username": s.Username, "has_password": s.Password != "",
+			"fingerprint": s.Fingerprint, "keep_days": s.KeepDays, "next_run_at": s.NextRunAt}
+		writeJSON(w, http.StatusOK, map[string]any{"settings": settings, "status": st})
+	case http.MethodPut:
+		old, err := registry.LoadCopySettings(h.db)
+		if err != nil {
+			failWith(w, "reading the settings of the second copy", err)
+			return
+		}
+		s := old
+		s.Password = ""
+		if !readJSON(w, r, &s) {
+			return
+		}
+		s.Host, s.Port, s.Username, s.Fingerprint = strings.TrimSpace(s.Host), strings.TrimSpace(s.Port), strings.TrimSpace(s.Username), old.Fingerprint
+		if s.Password == "" && strings.EqualFold(s.Host, old.Host) && s.Port == old.Port && s.Username == old.Username {
+			s.Password = old.Password
+		}
+		err = registry.SaveCopySettings(r.Context(), h.db, s)
+		var invalid *registry.InvalidError
+		if errors.As(err, &invalid) {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err != nil {
+			failWith(w, "saving the settings of the second copy", err)
+			return
+		}
+		detail := "off"
+		if s.Enabled {
+			detail = "daily, to " + s.Host
+		}
+		h.record(r, registry.Event{Action: registry.ActionChangeSetting, Target: "second copy", Detail: detail})
+		writeJSON(w, http.StatusOK, map[string]any{"success": true})
+	case http.MethodPost:
+		if err := registry.StartCopy(auth.ActorFrom(r.Context()), h.db); err != nil {
+			failWith(w, "starting the copy", err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"success": true})
+	case http.MethodDelete:
+		registry.StopCopy()
+		writeJSON(w, http.StatusOK, map[string]any{"success": true})
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}

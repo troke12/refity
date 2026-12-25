@@ -68,6 +68,29 @@ var newerTables = []string{
 		expires_at DATETIME NOT NULL,
 		parent_id INTEGER NOT NULL DEFAULT 0
 	)`,
+	// Vulnerabilities by platform manifest. image is the digest the tags point at, findings a gzipped list.
+	`CREATE TABLE IF NOT EXISTS scans (
+		repository TEXT NOT NULL,
+		digest TEXT NOT NULL,
+		image TEXT NOT NULL,
+		attempted_at DATETIME NOT NULL,
+		scanned_at DATETIME,
+		critical INTEGER NOT NULL DEFAULT 0,
+		high INTEGER NOT NULL DEFAULT 0,
+		medium INTEGER NOT NULL DEFAULT 0,
+		low INTEGER NOT NULL DEFAULT 0,
+		fixable INTEGER NOT NULL DEFAULT 0,
+		system TEXT NOT NULL DEFAULT '',
+		end_of_life INTEGER NOT NULL DEFAULT 0,
+		findings BLOB,
+		error TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (repository, digest)
+	)`,
+	// Files the second copy still has and the main storage does not, and since when.
+	`CREATE TABLE IF NOT EXISTS copy_missing (
+		path TEXT PRIMARY KEY,
+		since DATETIME NOT NULL
+	)`,
 }
 
 func timeText(t time.Time) string { return t.UTC().Format(sqliteTimeFormat) }

@@ -35,6 +35,9 @@ func RunJobs(d *database.Database) {
 			now := time.Now()
 			if now.Sub(pruned) > time.Hour {
 				pruned = now
+				if err := d.PruneScans(); err != nil {
+					log.Printf("[SCAN] %v", err)
+				}
 				if err := d.PruneActivity(now.Add(-activityKept)); err != nil {
 					log.Printf("[ACTIVITY] %v", err)
 				}
@@ -42,6 +45,9 @@ func RunJobs(d *database.Database) {
 			downSince = checkHealth(ctx, d, now, downSince)
 			if err := checkBackup(d, now); err != nil {
 				log.Printf("[BACKUP] not started: %v", err)
+			}
+			if err := checkCopy(d, now); err != nil {
+				log.Printf("[COPY] not started: %v", err)
 			}
 			if !goBackground(func(ctx context.Context) {
 				if !purgeMu.TryLock() {

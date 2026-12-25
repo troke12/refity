@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, ChevronRight, HardDrive, History, KeyRound, LogOut, Moon, Sun, UserRound } from 'lucide-react';
+import { Boxes, ChevronRight, HardDrive, History, LogOut, Moon, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import { authAPI, isAdmin } from '../services/api';
 import { IconButton } from './ui';
 import Logo from './Logo';
 
 // Administration, in sections with a tab per page.
 const SECTIONS = [
-  { label: 'Storage', icon: HardDrive, tabs: [['/cleanup', 'Cleanup'], ['/trash', 'Trash'], ['/backups', 'Backups']] },
-  { label: 'Access', icon: KeyRound, tabs: [['/tokens', 'Tokens'], ['/users', 'Users']] },
+  { label: 'Storage', icon: HardDrive, tabs: [['/cleanup', 'Cleanup'], ['/trash', 'Trash'], ['/backups', 'Backups'], ['/second-copy', 'Second copy'], ['/docker-hub', 'Docker Hub']] },
+  { label: 'Security', icon: ShieldCheck, tabs: [['/tokens', 'Tokens'], ['/users', 'Users'], ['/vulnerabilities', 'Vulnerabilities']] },
   { label: 'Activity', icon: History, tabs: [['/activity', 'History'], ['/webhooks', 'Webhooks']] },
 ];
 

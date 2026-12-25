@@ -192,6 +192,10 @@ func RegistryHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if serveMirrored(w, r) {
+		return
+	}
+
 	// /<name>/blobs/uploads/
 	if strings.HasSuffix(path, "/blobs/uploads/") && r.Method == http.MethodPost {
 		initiateBlobUpload(w, r, path)
@@ -814,7 +818,7 @@ func handleManifest(w http.ResponseWriter, r *http.Request, path string) {
 		if manifestDigest != storedDigest {
 			goOCICopy(name, ociDigestPath, manifest, deletes)
 		}
-		if r.Method == http.MethodGet {
+		if r.Method == http.MethodGet && !isScanner(r.Context()) {
 			notePull(db, name, storedDigest.String())
 		}
 		w.WriteHeader(http.StatusOK)

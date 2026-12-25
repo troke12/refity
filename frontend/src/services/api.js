@@ -160,8 +160,8 @@ export const groupsAPI = {
 };
 
 export const maintenanceAPI = {
-  gcStatus: async () => {
-    const response = await api.get('/api/maintenance/gc');
+  gcStatus: async (logAfter) => {
+    const response = await api.get('/api/maintenance/gc', { params: { log_after: logAfter } });
     return response.data;
   },
   startGC: async ({ remove, untagged }) => {
@@ -219,6 +219,25 @@ export const trashAPI = {
   empty: () => data(api.delete('/api/trash')),
   restore: (id) => data(api.post(`/api/trash/${id}/restore`)),
   delete: (id) => data(api.delete(`/api/trash/${id}`)),
+};
+
+export const vulnerabilitiesAPI = {
+  get: () => data(api.get('/api/vulnerabilities')),
+  save: (settings) => data(api.put('/api/vulnerabilities', settings)),
+  createToken: () => data(api.post('/api/vulnerabilities/token')),
+  scan: (repoName, ref) => data(api.post(`/api/repositories/${encodeURIComponent(repoName)}/images/${encodeURIComponent(ref)}/scan`)),
+};
+
+export const copyAPI = {
+  get: () => data(api.get('/api/maintenance/copy')),
+  save: (settings) => data(api.put('/api/maintenance/copy', settings)),
+  start: () => data(api.post('/api/maintenance/copy')),
+  stop: () => data(api.delete('/api/maintenance/copy')),
+};
+
+export const dockerHubAPI = {
+  get: () => data(api.get('/api/maintenance/docker-hub')),
+  save: (settings) => data(api.put('/api/maintenance/docker-hub', settings)),
 };
 
 export const backupsAPI = {

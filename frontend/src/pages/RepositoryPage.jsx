@@ -6,7 +6,7 @@ import { formatBytes } from '../utils/formatBytes';
 import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural, registryHost } from '../utils/image';
 import { ActionMenu, Button, Command, CopyButton, IconButton, Notice, Pager, SearchField, SkeletonRows } from '../components/ui';
-import { repositoryLink, trashNote, useDeleteRepository } from '../components/RepositoryTable';
+import { UNGROUPED, fullNameOf, repositoryLink, titleOf, trashNote, useDeleteRepository } from '../components/RepositoryTable';
 import MoveTagDialog from '../components/MoveTagDialog';
 import { useFeedback } from '../components/Feedback';
 import DigestMark from '../components/DigestMark';
@@ -26,7 +26,7 @@ function TagList({ names }) {
 
 function RepositoryPage() {
   const { groupName: group, repoName: name } = useParams();
-  const fullName = `${group}/${name}`;
+  const fullName = fullNameOf(group, name);
   const navigate = useNavigate();
   const { confirm, toast } = useFeedback();
   const deleteRepository = useDeleteRepository();
@@ -151,13 +151,13 @@ function RepositoryPage() {
   return (
     <Shell
       title={fullName}
-      heading={name}
+      heading={titleOf(name)}
       crumbs={[{ to: '/', label: 'Registry' }, { to: `/group/${encodeURIComponent(group)}`, label: group }]}
       summary={tags && `${plural(all.length, 'tag')} on ${plural(usage.size, 'image')}`}
       actions={(
         <>
           <Button icon={RefreshCw} busy={isRefreshing} onClick={refresh}>Refresh</Button>
-          {admin && (
+          {admin && name !== UNGROUPED && (
             <ActionMenu
               label="Repository actions"
               items={[{
@@ -178,8 +178,12 @@ function RepositoryPage() {
       {tags?.length === 0 && (
         <div className="empty">
           <h2>No tags</h2>
-          <p>Push an image to this repository to see it here.</p>
-          <Command text={`docker push ${image}:v1`} />
+          {name === UNGROUPED ? <p>Every image in {group} belongs to a repository.</p> : (
+            <>
+              <p>Push an image to this repository to see it here.</p>
+              <Command text={`docker push ${image}:v1`} />
+            </>
+          )}
         </div>
       )}
       {all.length > 0 && (

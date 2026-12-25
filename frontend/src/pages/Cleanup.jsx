@@ -1,25 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { maintenanceAPI } from '../services/api';
 import { formatBytes } from '../utils/formatBytes';
 import { formatDate } from '../utils/formatDate';
 import { errorMessage, plural } from '../utils/image';
 import { Button, Notice, SkeletonRows } from '../components/ui';
 import { useFeedback } from '../components/Feedback';
+import CleanupLog from '../components/CleanupLog';
 import CleanupSchedule from '../components/CleanupSchedule';
 import Shell from '../components/Shell';
 import TagRules from '../components/TagRules';
 
-const POLL_MS = 3000;
+const POLL_MS = 1500;
+
+const withUnused = (repositories) => (repositories || [])
+  .filter((r) => r.expired_images + r.unused_blobs + r.unused_manifests > 0)
+  .sort((a, b) => b.unused_bytes - a.unused_bytes);
 
 function Progress({ status }) {
-  const { repositories_done: done, repositories_total: total, current, options } = status;
+  const { repositories_done: done, repositories_total: total, current, deleting, options } = status;
+  const files = status.objects_total || 0;
   return (
     <div className="run-progress">
-      <p><strong>{options.remove ? 'Deleting' : 'Checking'}</strong> {current}</p>
-      <progress value={done} max={total || 1} aria-label="Repositories done" />
-      <small>{done} of {plural(total, 'repository', 'repositories')}</small>
+      <p aria-live="polite">
+        {deleting ? 'Deleting from' : 'Checking'} <strong>{current || 'the registry'}</strong>
+        {!deleting && options.remove && <span className="muted"> Only unused files are deleted.</span>}
+      </p>
+      <progress value={done + (deleting && files ? status.objects_done / files : 0)} max={total || 1} aria-label="Repositories done" />
+      <small>
+        {done} of {plural(total, 'repository', 'repositories')} done
+        {deleting && files > 0 && `, ${status.objects_done || 0} of ${plural(files, 'file')} deleted here`}
+      </small>
     </div>
   );
+}
+
+function Log({ status }) {
+  if (status.log.length === 0) return null;
+  return <CleanupLog key={status.started_at} lines={status.log} remove={status.options.remove} startedAt={status.started_at} />;
 }
 
 function Result({ status }) {
@@ -31,9 +48,7 @@ function Result({ status }) {
   const nothing = parts.every(([n]) => n === 0);
   const repositories = status.repositories || [];
   const failed = repositories.filter((r) => r.error);
-  const affected = repositories
-    .filter((r) => r.expired_images + r.unused_blobs + r.unused_manifests > 0)
-    .sort((a, b) => b.unused_bytes - a.unused_bytes);
+  const affected = withUnused(repositories);
   const largest = Math.max(1, ...affected.map((r) => r.blob_bytes));
 
   return (
@@ -56,6 +71,7 @@ function Result({ status }) {
           <ul>{failed.map((r) => <li key={r.repository}>{r.repository}: {r.error}</li>)}</ul>
         </Notice>
       )}
+      <Log status={status} />
       {affected.length > 0 && (
         <>
           <ul className="reclaim">
@@ -94,10 +110,12 @@ function Cleanup() {
   const [isStarting, setIsStarting] = useState(false);
 
   const running = Boolean(status?.running);
+  const log = useRef([]);
+  if (status) log.current = status.log;
 
   useEffect(() => {
     Promise.all([maintenanceAPI.gcStatus(), maintenanceAPI.tagPolicy()])
-      .then(([s, p]) => { setStatus(s); setPolicy(p); })
+      .then(([s, p]) => { setStatus(s); setPolicy(p); setUntagged(Boolean(s.options.untagged)); })
       .catch((e) => setError(`The cleanup could not be loaded: ${errorMessage(e)}`));
   }, []);
 
@@ -105,7 +123,10 @@ function Cleanup() {
     if (!running) return undefined;
     const timer = setInterval(async () => {
       try {
-        const next = await maintenanceAPI.gcStatus();
+        const have = log.current;
+        const next = await maintenanceAPI.gcStatus(have.at(-1)?.n);
+        next.log = [...have, ...next.log];
+        log.current = next.log;
         setStatus(next);
         setError('');
         if (!next.running && next.options.remove) toast(`Cleanup finished, freed ${formatBytes(next.removed_bytes)}.`);
@@ -117,6 +138,7 @@ function Cleanup() {
   }, [running, toast]);
 
   const start = async (remove) => {
+    const affected = withUnused(status.repositories);
     if (remove) {
       const yes = await confirm({
         title: `Delete ${formatBytes(status.unused_bytes)}`,
@@ -124,6 +146,8 @@ function Cleanup() {
           <>
             {status.expired_tags > 0 && <p>This deletes <strong>{plural(status.expired_images, 'old image')} with {plural(status.expired_tags, 'tag')}</strong>. They can no longer be pulled.</p>}
             {untagged && <p>It includes images that no tag points at. Anything that pulls them by digest will fail.</p>}
+            <p>Files are deleted from {plural(affected.length, 'repository', 'repositories')}. All others are checked and stay as they are.</p>
+            <ul className="tag-list">{affected.map((r) => <li key={r.repository}>{r.repository} <span className="muted">{formatBytes(r.unused_bytes)}</span></li>)}</ul>
             <p>This cannot be undone: a cleanup does not use the trash.</p>
           </>
         ),
@@ -166,10 +190,10 @@ function Cleanup() {
                 <span>Include images without a tag</span>
               </label>
             </div>
-            <div aria-live="polite" className="run-body">
+            <div className="run-body">
               {error && <Notice>{error}</Notice>}
               {isPreview && !isCurrent && <Notice kind="warning">The settings changed since this preview. Run it again before you delete.</Notice>}
-              {running && <Progress status={status} />}
+              {running && <><Progress status={status} /><Log status={status} /></>}
               {finished && <Result status={status} />}
               {!running && !finished && (
                 <div className="run-empty">

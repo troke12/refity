@@ -28,6 +28,8 @@ type TagPolicy struct {
 	ImmutableTags []string `json:"immutable_tags"`
 	// KeepPulledDays: a cleanup leaves images alone that were pulled within this many days. 0 ignores pulls.
 	KeepPulledDays int `json:"keep_pulled_days"`
+	// unusedOnly: age and pulls alone decide, see policyFor.
+	unusedOnly bool
 }
 
 const (
@@ -162,7 +164,13 @@ func (im *expiredImage) releases() []string {
 // push times: an image with a tag whose time is not known for sure is kept and does not count.
 // Images that pulled says are still in use stay too, but take one of the KeepLast places like any other.
 func (p TagPolicy) expired(repo string, tags map[string][]byte, rows []*database.Image, now time.Time, pulled func(digests ...string) bool) []*expiredImage {
-	if p.KeepLast <= 0 || matchesAny(p.ExcludedRepositories, repo) {
+	minAge := gcMinAge
+	if p.unusedOnly {
+		if p.KeepPulledDays <= 0 {
+			return nil
+		}
+		minAge = max(minAge, time.Duration(p.KeepPulledDays)*24*time.Hour)
+	} else if p.KeepLast <= 0 || matchesAny(p.ExcludedRepositories, repo) {
 		return nil
 	}
 	rowOf := map[string]*database.Image{}
@@ -217,7 +225,7 @@ func (p TagPolicy) expired(repo string, tags map[string][]byte, rows []*database
 	})
 	var out []*expiredImage
 	for i, im := range ranked {
-		if i >= p.KeepLast && !im.kept && now.Sub(im.pushed) >= gcMinAge && !pulled(im.releases()...) {
+		if i >= p.KeepLast && !im.kept && now.Sub(im.pushed) >= minAge && !pulled(im.releases()...) {
 			out = append(out, &im.expiredImage)
 		}
 	}

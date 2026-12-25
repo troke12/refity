@@ -115,6 +115,15 @@ func TestDeleteGroupTakesTagsPushedWithoutGroup(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil || listed.OwnTags != 1 || len(listed.Repositories) != 0 {
 		t.Fatalf("listing: %s %v", rec.Body, err)
 	}
+	// The UI shows them under the reserved repository name "_".
+	rec = httptest.NewRecorder()
+	h.GetTagsByRepositoryHandler(rec, httptest.NewRequest(http.MethodGet, "/api/groups/solo/repositories/_/tags", nil))
+	var own struct {
+		Tags []Tag `json:"tags"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &own); err != nil || len(own.Tags) != 1 || own.Tags[0].Name != "v1" {
+		t.Fatalf("own tags: %d %s %v", rec.Code, rec.Body, err)
+	}
 	if rec := deleteGroup(h, "solo"); rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}

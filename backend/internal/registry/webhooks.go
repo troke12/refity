@@ -25,10 +25,11 @@ import (
 
 // webhookEvents are what a webhook can subscribe to.
 var webhookEvents = map[string][]string{
-	"push":    {ActionPush},
-	"move":    {ActionMoveTag},
-	"delete":  {ActionDeleteTag, ActionDeleteImage, ActionDeleteRepo, ActionDeleteGroup},
-	"problem": {ActionProblem, ActionRecovered},
+	"push":          {ActionPush},
+	"move":          {ActionMoveTag},
+	"delete":        {ActionDeleteTag, ActionDeleteImage, ActionDeleteRepo, ActionDeleteGroup},
+	"problem":       {ActionProblem, ActionRecovered},
+	"vulnerability": {ActionVulnerable},
 }
 
 // ValidWebhookEvent reports whether name is something a webhook can subscribe to.
@@ -109,6 +110,8 @@ func describe(a auth.Actor, e Event) string {
 		return fmt.Sprintf("%s deleted %s", a.Name, image)
 	case ActionDeleteGroup:
 		return fmt.Sprintf("%s deleted the group %s", a.Name, e.Target)
+	case ActionVulnerable:
+		return fmt.Sprintf("%s has %s", image, e.Detail)
 	case ActionProblem:
 		return "Problem: " + e.Detail
 	case ActionRecovered:

@@ -65,6 +65,7 @@ func basicAuth(next http.HandlerFunc) http.HandlerFunc {
 			}
 			noteTokenUse(t, ip)
 			ctx := auth.WithActor(r.Context(), auth.Actor{Name: t.Name, Kind: auth.ActorToken, IP: ip})
+			ctx = context.WithValue(ctx, scannerKey{}, t.ID == scannerToken.Load())
 			next(w, r.WithContext(context.WithValue(ctx, tokenScopeKey{}, []string(t.Repositories))))
 			return
 		}
@@ -104,7 +105,10 @@ func NewRouterWithDeps(localD local.StorageDriver, sftpD sftp.StorageDriver, c *
 		panic("failed to init upload spool / read cache: " + err.Error())
 	}
 	db = database
+	tokenUsed.Clear() // keyed by id, which belongs to a database
+	initMirror(database)
+	initScan(database)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/v2/", basicAuth(RegistryHandler))
+	mux.HandleFunc("/v2/", mirrorPath(basicAuth(RegistryHandler)))
 	return mux
 }

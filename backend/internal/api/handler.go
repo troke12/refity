@@ -640,6 +640,7 @@ func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *htt
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"group":        decodedGroup,
 		"own_tags":     len(own),
+		"docker_hub":   registry.IsMirrorGroup(decodedGroup),
 		"repositories": repoList,
 		"total":        len(repoList),
 	})
@@ -667,6 +668,9 @@ func (h *APIHandler) GetTagsByRepositoryHandler(w http.ResponseWriter, r *http.R
 	// Already percent-decoded by net/http.
 	decodedGroup, decodedRepo := groupName, repoNameOnly
 	fullRepoName := decodedGroup + "/" + decodedRepo
+	if decodedRepo == "_" { // no valid name: the tags pushed without a group, see own_tags
+		fullRepoName = decodedGroup
+	}
 	if !registry.ValidateGroupName(decodedGroup) || !registry.ValidateRepoName(fullRepoName) {
 		http.Error(w, invalidRepoNameMsg, http.StatusBadRequest)
 		return

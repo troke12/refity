@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -156,7 +157,12 @@ type GCStatus struct {
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 	Total      int        `json:"repositories_total"`
 	Done       int        `json:"repositories_done"`
-	Current    string     `json:"current,omitempty"`
+	// Current is the repository being worked on. It is only being checked while Deleting is false.
+	Current  string `json:"current,omitempty"`
+	Deleting bool   `json:"deleting,omitempty"`
+	// ObjectsDone of ObjectsTotal files are deleted from Current.
+	ObjectsDone  int `json:"objects_done,omitempty"`
+	ObjectsTotal int `json:"objects_total,omitempty"`
 	// Interrupted: the server stopped before every repository was done.
 	Interrupted bool `json:"interrupted,omitempty"`
 	// Failed counts repositories that were skipped or left unfinished because of an error.
@@ -171,6 +177,64 @@ type GCStatus struct {
 	RemovedBlobs     int      `json:"removed_blobs"`
 	RemovedBytes     int64    `json:"removed_bytes"`
 	Repositories     []GCRepo `json:"repositories"`
+	// Log says what happened, oldest first. Only the last gcLogMax lines are kept.
+	Log []GCLogLine `json:"log"`
+}
+
+// GCLogLine is one step of a run. In a run that only reports, tags, manifests and layers are what would
+// be deleted.
+type GCLogLine struct {
+	N          int       `json:"n"`
+	At         time.Time `json:"at"`
+	Repository string    `json:"repository"`
+	// Kind is found, tag, manifest, layer, clean (nothing to delete), done or failed.
+	Kind string `json:"kind"`
+	// Name is the tag or digest, or the error.
+	Name  string `json:"name,omitempty"`
+	Bytes int64  `json:"bytes,omitempty"`
+}
+
+const (
+	gcLogMax  = 5000
+	gcLastKey = "gc_last"
+)
+
+func gcLog(repo, kind, name string, bytes int64) {
+	gcMu.Lock()
+	defer gcMu.Unlock()
+	s := &gcStatus
+	n := 1
+	if len(s.Log) > 0 {
+		n = s.Log[len(s.Log)-1].N + 1
+	}
+	if len(s.Log) >= gcLogMax {
+		s.Log = s.Log[1:]
+	}
+	s.Log = append(s.Log, GCLogLine{N: n, At: time.Now(), Repository: repo, Kind: kind, Name: name, Bytes: bytes})
+}
+
+// gcCounts writes "2 tags, 1 layer" and leaves out what there is none of.
+func gcCounts(tags, manifests, layers int) string {
+	var parts []string
+	for _, c := range []struct {
+		n    int
+		what string
+	}{{tags, "tag"}, {manifests, "manifest"}, {layers, "layer"}} {
+		switch {
+		case c.n == 1:
+			parts = append(parts, "1 "+c.what)
+		case c.n > 1:
+			parts = append(parts, fmt.Sprintf("%d %ss", c.n, c.what))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// gcProgress says that n more of the files to delete are dealt with.
+func gcProgress(n int) {
+	gcMu.Lock()
+	gcStatus.ObjectsDone += n
+	gcMu.Unlock()
 }
 
 type infoLister interface {
@@ -467,8 +531,9 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	if err != nil {
 		return res, err
 	}
-	pulled := func(digests ...string) bool { return o.Policy.recentlyPulled(pulls, digests...) }
-	expired := o.Policy.expired(repo, m.tags, m.images, time.Now(), pulled)
+	policy := policyFor(o.Policy, repo)
+	pulled := func(digests ...string) bool { return policy.recentlyPulled(pulls, digests...) }
+	expired := policy.expired(repo, m.tags, m.images, time.Now(), pulled)
 	isExpired := map[string]bool{} // in use only if something else that is in use needs it
 	keep := func(digest string) bool {
 		fi, listed := files[digest]
@@ -515,12 +580,52 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		}
 	}
 	res.UnusedManifests = len(dead)
+	unusedBlobs := func() (unused []string, recent int) {
+		for digest, fi := range blobs {
+			if used[digest] {
+				continue
+			}
+			if isRecent(fi) || recentlyTouched(blobPathOf(repo, digest)) {
+				recent++
+				continue
+			}
+			unused = append(unused, digest)
+		}
+		sort.Strings(unused)
+		return unused, recent
+	}
+	plan, _ := unusedBlobs()
+	if len(plan)+len(dead)+len(expired) == 0 {
+		gcLog(repo, "clean", "", 0)
+	} else {
+		var size int64
+		for _, digest := range plan {
+			size += blobs[digest].Size()
+		}
+		gcLog(repo, "found", gcCounts(len(res.ExpiredTags), len(dead), len(plan)), size)
+		if o.Remove {
+			gcMu.Lock()
+			gcStatus.Deleting, gcStatus.ObjectsDone, gcStatus.ObjectsTotal = true, 0, len(dead)+len(plan)
+			gcMu.Unlock()
+		} else {
+			for _, tag := range res.ExpiredTags {
+				gcLog(repo, "tag", tag, 0)
+			}
+			for _, digest := range sortedKeys(dead) {
+				gcLog(repo, "manifest", digest, 0)
+			}
+			for _, digest := range plan {
+				gcLog(repo, "layer", digest, blobs[digest].Size())
+			}
+		}
+	}
 
 	if o.Remove {
 		for _, tag := range halfRemoved {
 			if err := forgetMissingTag(ctx, d, repo, tag); err != nil {
 				return res, fmt.Errorf("finishing an interrupted delete: %w", err)
 			}
+			gcLog(repo, "tag", tag, 0)
 		}
 	}
 	if o.Remove && len(expired)+len(dead) > 0 {
@@ -536,7 +641,9 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 				delete(survived, digest)
 				res.RemovedManifests++
 				mu.Unlock()
+				gcLog(repo, "manifest", digest, 0)
 			}
+			gcProgress(1)
 			return err
 		}
 		// An image loses its tags and then right away its manifest. Interrupted in between, it would be
@@ -548,6 +655,9 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 			removed, gone, err := removeExpired(ctx, d, repo, im)
 			if len(removed) > 0 {
 				log.Printf("[GC] %s: removed old image %s with tag(s) %v", repo, im.digests[0], removed)
+				for _, tag := range removed {
+					gcLog(repo, "tag", tag, 0)
+				}
 			}
 			var own []string // its manifests, decided here: the sweep below leaves them alone
 			mu.Lock()
@@ -610,18 +720,10 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		})
 	}
 
-	var unused []string
-	for digest, fi := range blobs {
-		if used[digest] {
-			continue
-		}
-		if isRecent(fi) || recentlyTouched(blobPathOf(repo, digest)) {
-			res.Recent++
-			continue
-		}
-		unused = append(unused, digest)
-		res.UnusedBlobs++
-		res.UnusedBytes += fi.Size()
+	unused, recent := unusedBlobs()
+	res.Recent, res.UnusedBlobs = recent, len(unused)
+	for _, digest := range unused {
+		res.UnusedBytes += blobs[digest].Size()
 	}
 	if !o.Remove {
 		return res, nil
@@ -634,7 +736,9 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 			res.RemovedBlobs++
 			res.RemovedBytes += blobs[digest].Size()
 			mu.Unlock()
+			gcLog(repo, "layer", digest, blobs[digest].Size())
 		}
+		gcProgress(1)
 		return err
 	})
 	if err != nil {
@@ -643,9 +747,18 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	return res, err
 }
 
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
 var (
 	gcMu     sync.Mutex
-	gcStatus = GCStatus{Repositories: []GCRepo{}}
+	gcStatus = GCStatus{Repositories: []GCRepo{}, Log: []GCLogLine{}}
 
 	// ErrGCRunning: only one garbage collection runs at a time.
 	ErrGCRunning = errors.New("a garbage collection is already running")
@@ -657,7 +770,27 @@ func CurrentGC() GCStatus {
 	defer gcMu.Unlock()
 	st := gcStatus
 	st.Repositories = append([]GCRepo{}, gcStatus.Repositories...)
+	st.Log = append([]GCLogLine{}, gcStatus.Log...)
 	return st
+}
+
+// loadLastGC brings back the result of the last run after a restart.
+func loadLastGC(d *database.Database) {
+	gcMu.Lock()
+	defer gcMu.Unlock()
+	if gcStatus.StartedAt != nil {
+		return
+	}
+	v, ok, err := d.GetSetting(gcLastKey)
+	if err != nil || !ok {
+		return
+	}
+	st := GCStatus{Repositories: []GCRepo{}, Log: []GCLogLine{}}
+	if err := json.Unmarshal([]byte(v), &st); err != nil {
+		log.Printf("[GC] the stored result of the last run is not readable: %v", err)
+		return
+	}
+	gcStatus = st
 }
 
 // StartGC starts a garbage collection in the background.
@@ -691,7 +824,7 @@ func StartGC(d *database.Database, o GCOptions) error {
 	}
 	previous := gcStatus
 	now := time.Now()
-	gcStatus = GCStatus{Running: true, Options: o, StartedAt: &now, Total: len(repos), Repositories: []GCRepo{}}
+	gcStatus = GCStatus{Running: true, Options: o, StartedAt: &now, Total: len(repos), Repositories: []GCRepo{}, Log: []GCLogLine{}}
 	if !goBackground(func(ctx context.Context) { runGC(ctx, d, repos, o) }) {
 		gcStatus = previous
 		return errors.New("registry storage is not running")
@@ -706,15 +839,19 @@ func runGC(ctx context.Context, d *database.Database, repos []string, o GCOption
 			break
 		}
 		gcMu.Lock()
-		gcStatus.Current = repo
+		gcStatus.Current, gcStatus.Deleting, gcStatus.ObjectsDone, gcStatus.ObjectsTotal = repo, false, 0, 0
 		gcMu.Unlock()
 		res, err := collectRepo(ctx, d, repo, o)
 		if err != nil {
 			res.Error = err.Error()
+			gcLog(repo, "failed", res.Error, 0)
 			log.Printf("[GC] %s: stopped, the rest of it is left alone: %v", repo, err)
 		} else if res.ExpiredImages+res.UnusedBlobs+res.UnusedManifests > 0 {
 			log.Printf("[GC] %s: %d manifest(s) and %d blob(s) unused (%d bytes); removed %d and %d (%d bytes)", repo,
 				res.UnusedManifests, res.UnusedBlobs, res.UnusedBytes, res.RemovedManifests, res.RemovedBlobs, res.RemovedBytes)
+		}
+		if n := res.RemovedTags + res.RemovedManifests + res.RemovedBlobs; n > 0 {
+			gcLog(repo, "done", gcCounts(res.RemovedTags, res.RemovedManifests, res.RemovedBlobs), res.RemovedBytes)
 		}
 		if res.RemovedTags > 0 && onImageSaved != nil {
 			onImageSaved()
@@ -742,27 +879,50 @@ func runGC(ctx context.Context, d *database.Database, repos []string, o GCOption
 	ctx = context.WithoutCancel(ctx)
 	gcMu.Lock()
 	now := time.Now()
-	gcStatus.Running, gcStatus.Current, gcStatus.FinishedAt = false, "", &now
+	gcStatus.Running, gcStatus.Current, gcStatus.Deleting, gcStatus.FinishedAt = false, "", false, &now
+	gcStatus.ObjectsDone, gcStatus.ObjectsTotal = 0, 0
 	gcStatus.Interrupted = interrupted
 	st := gcStatus
 	gcMu.Unlock()
+	if err := saveJSONSetting(d, gcLastKey, st); err != nil {
+		log.Printf("[GC] the result could not be stored: %v", err)
+	}
 	log.Printf("[GC] Finished in %v: unused %d bytes, removed %d bytes, %d repositories failed",
 		now.Sub(*st.StartedAt).Round(time.Second), st.UnusedBytes, st.RemovedBytes, st.Failed)
 	if o.Remove {
 		Record(auth.WithActor(ctx, o.actor), d, Event{Action: ActionCleanup, Repository: o.Repository,
-			Detail: fmt.Sprintf("%d tags, %d manifests and %d layers removed, %.1f MB freed", st.RemovedTags, st.RemovedManifests, st.RemovedBlobs, float64(st.RemovedBytes)/(1<<20))})
+			Detail: fmt.Sprintf("%d tags, %d manifests and %d layers removed, %.1f MB freed%s", st.RemovedTags, st.RemovedManifests, st.RemovedBlobs, float64(st.RemovedBytes)/(1<<20), cleanedRepos(st.Repositories))})
 		setProblem(ctx, d, "cleanup", st.Failed > 0, fmt.Sprintf("The cleanup could not finish %d of %d repositories.", st.Failed, st.Total),
 			"The cleanup finished all repositories again.")
 	}
 }
 
+// cleanedRepos names the repositories something was deleted from.
+func cleanedRepos(repos []GCRepo) string {
+	var names []string
+	for _, r := range repos {
+		if r.RemovedTags+r.RemovedManifests+r.RemovedBlobs > 0 {
+			names = append(names, r.Repository)
+		}
+	}
+	switch {
+	case len(names) == 0:
+		return ""
+	case len(names) > 10:
+		return fmt.Sprintf(", in %s and %d more", strings.Join(names[:10], ", "), len(names)-10)
+	}
+	return ", in " + strings.Join(names, ", ")
+}
+
 // GCHandler serves /api/maintenance/gc. GET returns the running or last run. POST starts one; it only
-// reports unless ?remove=true, and leaves untagged images alone unless ?untagged=true.
+// reports unless ?remove=true, and leaves untagged images alone unless ?untagged=true. ?log_after=n leaves
+// out the log lines up to n, which the caller has already.
 func GCHandler(d *database.Database) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		status := http.StatusOK
 		switch r.Method {
 		case http.MethodGet:
+			loadLastGC(d)
 		case http.MethodPost:
 			q := r.URL.Query()
 			o := GCOptions{Remove: q.Get("remove") == "true", Untagged: q.Get("untagged") == "true", Repository: q.Get("repository"), actor: auth.ActorFrom(r.Context())}
@@ -791,7 +951,11 @@ func GCHandler(d *database.Database) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(CurrentGC())
+		st := CurrentGC()
+		if after, err := strconv.Atoi(r.URL.Query().Get("log_after")); err == nil {
+			st.Log = st.Log[sort.Search(len(st.Log), func(i int) bool { return st.Log[i].N > after }):]
+		}
+		_ = json.NewEncoder(w).Encode(st)
 	}
 }
 

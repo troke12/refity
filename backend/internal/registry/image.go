@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,11 @@ type ImageInfo struct {
 	Pulls      int64          `json:"pulls"`
 	LastPullAt *time.Time     `json:"last_pull_at"`
 	Platforms  []PlatformInfo `json:"platforms"`
+	// Mirrored: from Docker Hub. NotPulled counts its platforms nobody has pulled, which are not stored.
+	Mirrored  bool `json:"mirrored"`
+	NotPulled int  `json:"not_pulled"`
+	// Scanner: one is at work, so a scan can be asked for.
+	Scanner bool `json:"scanner"`
 }
 
 type PlatformInfo struct {
@@ -48,6 +54,8 @@ type PlatformInfo struct {
 	Layers       []LayerInfo       `json:"layers"`
 	// Error: the settings could not be read. The layers are still right.
 	Error string `json:"error,omitempty"`
+	// Scan is what the scanner found, if it has looked at this platform.
+	Scan *ScanResult `json:"scan"`
 }
 
 // LayerInfo is one build step. Steps that only change settings have no digest.
@@ -151,7 +159,7 @@ func InspectImage(ctx context.Context, d *database.Database, repo, ref string) (
 		return nil, ErrIncomplete
 	}
 	digests := manifestDigests(data)
-	info := &ImageInfo{Digest: digests[0], PullDigest: digests[1], Tags: []string{}}
+	info := &ImageInfo{Digest: digests[0], PullDigest: digests[1], Tags: []string{}, Mirrored: isMirrored(repo)}
 
 	images, err := d.GetImagesByRepository(repo)
 	if err != nil {
@@ -198,6 +206,8 @@ func InspectImage(ctx context.Context, d *database.Database, repo, ref string) (
 				p = describePlatform(ctx, repo, c.Digest, b)
 			} else if !isNotFound(err) {
 				p.Error = "storage did not answer"
+			} else if info.Mirrored {
+				return nil
 			}
 			if p.OS == "" {
 				p.OS, p.Architecture = c.Platform.OS, c.Platform.Architecture
@@ -208,8 +218,14 @@ func InspectImage(ctx context.Context, d *database.Database, repo, ref string) (
 			info.Platforms[i] = p
 			return nil
 		})
+		info.Platforms = slices.DeleteFunc(info.Platforms, func(p PlatformInfo) bool { return p.Digest == "" })
+		info.NotPulled = len(children) - len(info.Platforms)
 	}
-	for _, p := range info.Platforms {
+	info.Scanner = scannerAtWork()
+	for i, p := range info.Platforms {
+		if info.Platforms[i].Scan, err = scanOf(d, repo, p.Digest); err != nil {
+			return nil, err
+		}
 		info.Size += p.Size
 	}
 	return info, nil

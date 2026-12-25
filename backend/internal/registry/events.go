@@ -29,6 +29,8 @@ const (
 	ActionChangeSetting = "settings.change"
 	ActionCleanup       = "cleanup.run"
 	ActionBackup        = "backup.run"
+	ActionCopy          = "copy.run"
+	ActionVulnerable    = "vulnerability.found"
 	ActionProblem       = "problem"
 	ActionRecovered     = "recovered"
 )

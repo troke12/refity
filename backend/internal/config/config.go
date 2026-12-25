@@ -23,6 +23,7 @@ type Config struct {
 	JWTSecret      string   // From JWT_SECRET; when unset, main generates one and keeps it in the data dir
 	TrustedProxies string   // TRUSTED_PROXIES: CIDRs whose X-Forwarded-For entries are believed (see netutil)
 	CORSOrigins    []string // Allowed origins for CORS; from CORS_ORIGINS (comma-sep)
+	FTPHostKey     string   // SHA256 fingerprint the server must have; set for the second copy, not from the environment
 	FTPKnownHosts  string   // Optional path to known_hosts for SSH host key verification
 	SFTPSyncUpload bool     // If true, upload to SFTP before responding (file on FTP when push completes). If false, upload in background (async).
 	EnableFTPUsage bool     // If true, dashboard fetches Hetzner Storage Box usage (FTP Usage card). Set false if not using Hetzner to avoid API errors.

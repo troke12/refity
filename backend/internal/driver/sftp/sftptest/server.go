@@ -428,7 +428,11 @@ func (w *faultWriter) WriteAt(p []byte, off int64) (int, error) {
 func (s *Server) Filecmd(r *pkgsftp.Request) error {
 	switch r.Method {
 	case "Mkdir":
-		return os.Mkdir(s.local(r.Filepath), 0o755)
+		err := os.Mkdir(s.local(r.Filepath), 0o755)
+		if errors.Is(err, os.ErrExist) {
+			return pkgsftp.ErrSSHFxFailure // OpenSSH does not say why
+		}
+		return err
 	case "Remove", "Rmdir":
 		return os.Remove(s.local(r.Filepath))
 	case "Rename":

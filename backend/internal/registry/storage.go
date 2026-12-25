@@ -295,7 +295,7 @@ func Shutdown() {
 
 // sweepDirectTemps removes local temp files of direct manifest writes interrupted by a crash.
 func sweepDirectTemps(dir string) {
-	matches, _ := filepath.Glob(filepath.Join(dir, "manifest-*.direct.tmp"))
+	matches, _ := filepath.Glob(filepath.Join(dir, "m*-*.direct.tmp")) // manifest-, mirror-
 	for _, m := range matches {
 		_ = os.Remove(m)
 	}

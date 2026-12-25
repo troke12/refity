@@ -44,7 +44,9 @@ func failWith(w http.ResponseWriter, what string, err error) {
 		fail(w, http.StatusNotFound, "Not found")
 	case errors.Is(err, database.ErrNameTaken), errors.Is(err, database.ErrLastAdmin), errors.Is(err, registry.ErrTagImmutable),
 		errors.Is(err, registry.ErrUploadsPending), errors.Is(err, registry.ErrTrashGone), errors.Is(err, registry.ErrIncomplete),
-		errors.Is(err, registry.ErrTagTaken), errors.Is(err, registry.ErrBackupRunning), errors.Is(err, registry.ErrManifestInUse):
+		errors.Is(err, registry.ErrTagTaken), errors.Is(err, registry.ErrBackupRunning), errors.Is(err, registry.ErrManifestInUse), errors.Is(err, registry.ErrMirrorReadOnly),
+		errors.Is(err, registry.ErrCopyRunning), errors.Is(err, registry.ErrCopyOff),
+		errors.Is(err, registry.ErrNoScanner), errors.Is(err, registry.ErrScanUnknown):
 		fail(w, http.StatusConflict, sentence(err.Error()))
 	case errors.Is(err, registry.ErrStorage):
 		log.Printf("[API] %s: %v", what, err)

@@ -41,6 +41,12 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// The scanner is a container with an access token of its own; no other token opens anything in /api/.
+	if strings.HasPrefix(path, "/api/scanner/") {
+		r.apiHandler.ScannerHandler(w, req)
+		return
+	}
+
 	// Protected routes (require JWT)
 	if path == "/api/auth/me" && req.Method == http.MethodGet {
 		auth.JWTMiddleware(http.HandlerFunc(r.authHandler.MeHandler)).ServeHTTP(w, req)
@@ -109,6 +115,10 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// PUT /api/repositories/{repo}/tags/{tag}
 			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.MoveTagHandler)).ServeHTTP(w, req)
 			return
+		} else if strings.HasSuffix(repoPath, "/scan") && strings.Contains(repoPath, "/images/") && req.Method == http.MethodPost {
+			// POST /api/repositories/{repo}/images/{tag or digest}/scan
+			auth.AdminMiddleware(http.HandlerFunc(r.apiHandler.ScanImageHandler)).ServeHTTP(w, req)
+			return
 		} else if strings.Contains(repoPath, "/images/") && req.Method == http.MethodGet {
 			// GET /api/repositories/{repo}/images/{tag or digest}
 			auth.JWTMiddleware(http.HandlerFunc(r.apiHandler.ImageHandler)).ServeHTTP(w, req)
@@ -166,6 +176,10 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		{"/api/webhooks/", r.apiHandler.WebhookHandler},
 		{"/api/trash", r.apiHandler.TrashHandler},
 		{"/api/trash/", r.apiHandler.TrashItemHandler},
+		{"/api/vulnerabilities", r.apiHandler.VulnerabilitiesHandler},
+		{"/api/vulnerabilities/token", r.apiHandler.ScannerTokenHandler},
+		{"/api/maintenance/copy", r.apiHandler.CopyHandler},
+		{"/api/maintenance/docker-hub", r.apiHandler.DockerHubHandler},
 		{"/api/maintenance/backups", r.apiHandler.BackupsHandler},
 		{"/api/maintenance/backups/", r.apiHandler.BackupsHandler},
 	} {

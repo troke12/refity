@@ -424,3 +424,61 @@ func TestGCVisitsRepositoriesWithoutTags(t *testing.T) {
 	}
 	e.wantStored("deleted image", im, false)
 }
+
+// The log names exactly what a run deletes, and a repository that is only checked is never "deleting".
+func TestGCLogNamesWhatIsDeleted(t *testing.T) {
+	e, d := newGCEnv(t, envOpts{})
+	e.pushImage(gcRepo, "keep")
+	gone := e.pushImage(gcRepo, "gone")
+	e.pushImage("grp/clean", "v1")
+	e.waitDrained(10 * time.Second)
+	if _, err := DeleteArtifact(context.Background(), d, gcRepo, gone.digest); err != nil {
+		t.Fatal(err)
+	}
+	e.age(gcRepo)
+	want := map[string]bool{gone.layer: true, gone.config: true}
+	run := func(remove bool) GCStatus {
+		t.Helper()
+		if err := StartGC(d, GCOptions{Remove: remove}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the run to finish", func() bool { return !CurrentGC().Running })
+		return CurrentGC()
+	}
+	for _, remove := range []bool{false, true} {
+		st, layers, kinds := run(remove), 0, map[string]int{}
+		for i, l := range st.Log {
+			if l.N != i+1 {
+				t.Fatalf("line %d has number %d", i, l.N)
+			}
+			kinds[l.Repository+" "+l.Kind]++
+			if l.Kind == "layer" {
+				if !want[l.Name] || l.Repository != gcRepo || l.Bytes == 0 {
+					t.Fatalf("remove=%v: unexpected line %+v", remove, l)
+				}
+				layers++
+			}
+		}
+		if layers != 2 || kinds["grp/clean clean"] != 1 || kinds["grp/clean found"] != 0 || kinds[gcRepo+" found"] != 1 || (kinds[gcRepo+" done"] == 1) != remove {
+			t.Fatalf("remove=%v: %v", remove, kinds)
+		}
+		if st.Deleting || st.Current != "" || st.ObjectsTotal != 0 {
+			t.Fatalf("finished, but still busy: %+v", st)
+		}
+	}
+
+	// The result survives a restart, and a client only gets the lines it does not have.
+	before := CurrentGC()
+	gcMu.Lock()
+	gcStatus = GCStatus{Repositories: []GCRepo{}, Log: []GCLogLine{}}
+	gcMu.Unlock()
+	rec := httptest.NewRecorder()
+	GCHandler(d)(rec, httptest.NewRequest(http.MethodGet, "/api/maintenance/gc?log_after=1", nil))
+	var st GCStatus
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.RemovedBlobs != 2 || len(st.Log) != len(before.Log)-1 || st.Log[0].N != 2 {
+		t.Fatalf("after a restart: %+v", st)
+	}
+}

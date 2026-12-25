@@ -16,6 +16,7 @@ import (
 
 	godigest "github.com/opencontainers/go-digest"
 	"refity/backend/internal/database"
+	"refity/backend/internal/driver/sftp"
 )
 
 // Deleting works on two levels, the way Harbor does it:
@@ -421,7 +422,12 @@ type parallelKey struct{}
 // manySmallCalls prepares ctx for a job of many small storage calls: they share one connection and forEach
 // runs more of them at once. release must be called when the job is done.
 func manySmallCalls(ctx context.Context) (context.Context, func()) {
-	p, ok := sftpDriver.(interface {
+	return smallCallsOn(ctx, sftpDriver)
+}
+
+// smallCallsOn is manySmallCalls for any storage. The context must only be used with that one.
+func smallCallsOn(ctx context.Context, drv sftp.StorageDriver) (context.Context, func()) {
+	p, ok := drv.(interface {
 		Pipeline(context.Context) (context.Context, int, func())
 	})
 	if !ok {

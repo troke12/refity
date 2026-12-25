@@ -12,8 +12,9 @@ const EVENTS = [
   ['move', 'A tag is moved'],
   ['delete', 'Something is deleted'],
   ['problem', 'A problem: storage away, uploads stuck, cleanup or backup failed'],
+  ['vulnerability', 'A new critical vulnerability is found in an image'],
 ];
-const EVENT_NAMES = { push: 'pushes', move: 'moved tags', delete: 'deletes', problem: 'problems' };
+const EVENT_NAMES = { push: 'pushes', move: 'moved tags', delete: 'deletes', problem: 'problems', vulnerability: 'vulnerabilities' };
 const FORMATS = { json: 'JSON, for your own scripts', discord: 'Discord message', slack: 'Slack message' };
 const toList = (text) => text.split(/[\s,]+/).filter(Boolean);
 

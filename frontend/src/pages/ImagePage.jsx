@@ -7,9 +7,10 @@ import { formatDate, timeAgo } from '../utils/formatDate';
 import { errorMessage, plural, registryHost } from '../utils/image';
 import { commitOf, envMap, platformName, realLayers, settingsOf, stepText } from '../utils/inspect';
 import { Button, Command, CopyButton, Notice, SkeletonRows } from '../components/ui';
-import { repositoryLink } from '../components/RepositoryTable';
+import { fullNameOf, repositoryLink, titleOf } from '../components/RepositoryTable';
 import DigestMark from '../components/DigestMark';
 import MoveTagDialog from '../components/MoveTagDialog';
+import Vulnerabilities from '../components/ImageVulnerabilities';
 import Shell from '../components/Shell';
 
 function Layers({ platform }) {
@@ -63,7 +64,7 @@ function Pairs({ title, pairs }) {
 
 function ImagePage() {
   const { groupName: group, repoName: name, reference } = useParams();
-  const fullName = `${group}/${name}`;
+  const fullName = fullNameOf(group, name);
   const home = repositoryLink(group, name);
   const navigate = useNavigate();
   const [image, setImage] = useState(null);
@@ -101,14 +102,14 @@ function ImagePage() {
       crumbs={[
         { to: '/', label: 'Registry' },
         { to: `/group/${encodeURIComponent(group)}`, label: group },
-        { to: home, label: name },
+        { to: home, label: titleOf(name) },
       ]}
       actions={image && (
         <>
           {!byDigest && previous && (
             <Button icon={GitCompareArrows} onClick={() => navigate(`${home}/compare?${new URLSearchParams({ from: previous.name, to: reference })}`)}>Compare</Button>
           )}
-          {isAdmin() && <Button icon={ArrowLeftRight} onClick={() => setMoving(true)}>Point a tag here</Button>}
+          {isAdmin() && !image.mirrored && <Button icon={ArrowLeftRight} onClick={() => setMoving(true)}>Point a tag here</Button>}
         </>
       )}
     >
@@ -124,9 +125,11 @@ function ImagePage() {
                 ))}
               </div>
             )}
-            {!platform && <Notice kind="warning">This image has no platforms that can be shown.</Notice>}
+            {!platform && <Notice kind="warning">{image.not_pulled > 0 ? 'Nobody has pulled this image completely yet, so only its name is stored.' : 'This image has no platforms that can be shown.'}</Notice>}
+            {platform && image.not_pulled > 0 && <p className="muted">{plural(image.not_pulled, 'more platform')} on Docker Hub, stored once somebody pulls {image.not_pulled === 1 ? 'it' : 'them'}.</p>}
             {platform?.error && <Notice kind="warning">Some details of this image are missing: {platform.error}.</Notice>}
             {platform && !platform.error && <Pairs title="How it starts" pairs={settingsOf(platform)} />}
+            {platform && <Vulnerabilities key={platform.digest} image={image} platform={platform} repository={fullName} onReload={load} />}
             {platform?.layers && realLayers(platform).length > 0 && <Layers platform={platform} />}
             {platform && !platform.error && (
               <>
@@ -140,7 +143,7 @@ function ImagePage() {
             <dl>
               {platform && <div><dt>Platform</dt><dd>{image.platforms.length > 1 ? `${image.platforms.length} platforms` : platformName(platform)}</dd></div>}
               <div><dt>Size to download</dt><dd>{formatBytes(platform?.size ?? image.size)}</dd></div>
-              {image.pushed_at && <div><dt>Pushed</dt><dd title={formatDate(image.pushed_at)}>{timeAgo(image.pushed_at)}</dd></div>}
+              {image.pushed_at && <div><dt>{image.mirrored ? 'Fetched' : 'Pushed'}</dt><dd title={formatDate(image.pushed_at)}>{timeAgo(image.pushed_at)}</dd></div>}
               {platform?.created && new Date(platform.created).getFullYear() > 1980 && <div><dt>Built</dt><dd title={formatDate(platform.created)}>{timeAgo(platform.created)}</dd></div>}
               <div>
                 <dt>Pulls</dt>
