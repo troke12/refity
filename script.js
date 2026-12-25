@@ -44,12 +44,12 @@
     });
   });
 
-  /* ---- hero: a push lands on the shelf ---- */
-  var vault = document.getElementById('vault');
-  if (vault) {
-    var carts = vault.querySelectorAll('.cart');
-    var out = document.getElementById('vaultOut');
-    var replay = document.getElementById('vaultReplay');
+  /* ---- hero: a push lands in the yard ---- */
+  var yard = document.getElementById('yard');
+  if (yard) {
+    var carts = yard.querySelectorAll('.cart');
+    var out = document.getElementById('yardOut');
+    var replay = document.getElementById('yardReplay');
     var paths = Array.prototype.map.call(carts, function (c) { return c.getAttribute('data-path'); });
     var timers = [];
     carts.forEach(function (c, i) { c.style.setProperty('--i', i); });
@@ -60,15 +60,15 @@
     function push() {
       clearTimers();
       if (reduce) { settle(); return; }
-      vault.classList.remove('is-pushing');
-      vault.classList.add('is-staged');
-      void vault.offsetWidth;
-      vault.classList.add('is-pushing');
-      vault.classList.remove('is-staged');
+      yard.classList.remove('is-pushing');
+      yard.classList.add('is-staged');
+      void yard.getBoundingClientRect();
+      yard.classList.add('is-pushing');
+      yard.classList.remove('is-staged');
       paths.forEach(function (p, i) {
-        timers.push(setTimeout(function () { if (out) out.textContent = p; }, 140 * i + 250));
+        timers.push(setTimeout(function () { if (out) out.textContent = p; }, 180 * i + 250));
       });
-      timers.push(setTimeout(function () { vault.classList.remove('is-pushing'); }, 140 * paths.length + 1400));
+      timers.push(setTimeout(function () { yard.classList.remove('is-pushing'); }, 180 * paths.length + 1400));
     }
 
     if (replay) replay.addEventListener('click', push);
@@ -76,7 +76,7 @@
       var io = new IntersectionObserver(function (entries) {
         if (entries[0].isIntersecting) { push(); io.disconnect(); }
       }, { threshold: 0.35 });
-      io.observe(vault);
+      io.observe(yard);
     } else { settle(); }
   }
 

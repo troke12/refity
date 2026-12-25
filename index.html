@@ -17,11 +17,12 @@
   <meta name="twitter:title" content="Refity – Docker Private Registry with SFTP Storage" />
   <meta name="twitter:description" content="The only Docker registry with SFTP backend. Self-hosted, open source. Alternative to Harbor & Nexus." />
   <base href="/refity/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%2312284d'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfcfe'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%230b5cd5'/%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#e7ecf3" />
-  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script src="theme.js"></script>
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#152021" media="(prefers-color-scheme: dark)" />
+  <link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -60,13 +61,13 @@
   <a class="skip" href="index.html#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap bar">
-      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 26 26" aria-hidden="true"><rect y="18" width="12" height="8" rx="1" fill="var(--box-rust)"/><rect x="14" y="18" width="12" height="8" rx="1" fill="var(--box-ochre)"/><rect y="9" width="26" height="8" rx="1" fill="var(--box-petrol)"/><rect width="12" height="8" rx="1" fill="var(--box-slate)"/></svg><span>Refity</span></a>
       <nav class="nav" aria-label="Main">
         <a href="index.html" aria-current="page">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html">Docs</a>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-quiet"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
@@ -77,63 +78,37 @@
       <a href="docs.html">Docs</a>
       <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </nav>
-    <div class="rail" aria-hidden="true"></div>
   </header>
   <main id="main">
-    <section class="hero" aria-labelledby="hero-h">
-      <div class="wrap hero-grid">
-        <div>
-          <div class="plate">
-            <h1 id="hero-h">The first and only Docker registry with <em>SFTP</em> storage.</h1>
-            <p class="lead">Harbor, Nexus and the standard Docker Registry keep images on local disk or cloud object storage. Refity stores every layer and manifest on your SFTP server. Your storage, your rules.</p>
-            <div class="plate-foot"><span class="tag">Open source &middot; v1.5.0</span><span class="barcode" aria-hidden="true"></span></div>
-          </div>
-          <div class="cmd">
-            <div class="cmd-head"><span class="tag">Quick start</span><button class="copy" type="button" data-copy="qs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="label">Copy</span></button></div>
-            <pre id="qs" data-text="git clone https://github.com/troke12/refity.git
-cd refity &amp;&amp; cp .env.example .env
-docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span>git clone https://github.com/troke12/refity.git
-<span class="p">$ </span>cd refity &amp;&amp; cp .env.example .env
-<span class="p">$ </span>docker compose up -d</pre>
-          </div>
-          <div class="hero-actions">
-            <a href="docs/quick-start.html" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Get started</a>
-            <a href="compare.html" class="btn-quiet btn">Why SFTP?</a>
-            <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn-quiet btn">GitHub</a>
-          </div>
+    <section class="hero scene" aria-labelledby="hero-h">
+      <div class="wrap">
+        <h1 id="hero-h">The first and only Docker registry with SFTP storage.</h1>
+        <p class="lead">Harbor, Nexus and the standard Docker Registry keep images on local disk or cloud object storage. Refity stores every layer and manifest on your SFTP server. Your storage, your rules.</p>
+        <div class="actions">
+          <a href="docs/quick-start.html" class="btn btn-primary"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Get started</a>
+          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-quiet"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+          <span class="version">Open source, v1.6.0</span>
         </div>
-        <figure class="vault-fig" style="margin:0">
-          <div class="vault" id="vault">
-            <ol class="shelf" aria-label="Files written to SFTP by one docker push">
-          <li class="cart" data-path="registry/myteam/api/blobs/sha256:9c2e41f0…"><span class="wp"></span><span class="spine"><b>Blob &middot; 3.6 MB</b><span>sha256:9c2e41f0</span></span><span class="window"></span></li>
-          <li class="cart" data-path="registry/myteam/api/blobs/sha256:5b7a0d3e…"><span class="wp"></span><span class="spine"><b>Blob &middot; 214 KB</b><span>sha256:5b7a0d3e</span></span><span class="window"></span></li>
-          <li class="cart" data-path="registry/myteam/api/blobs/sha256:e81c6a92…"><span class="wp"></span><span class="spine"><b>Blob &middot; 18.4 MB</b><span>sha256:e81c6a92</span></span><span class="window"></span></li>
-          <li class="cart" data-path="registry/myteam/api/blobs/sha256:31d4fa07…"><span class="wp"></span><span class="spine"><b>Blob &middot; 2.1 MB</b><span>sha256:31d4fa07</span></span><span class="window"></span></li>
-          <li class="cart" data-path="registry/myteam/api/blobs/sha256:a0f3c5b8…"><span class="wp"></span><span class="spine"><b>Config &middot; 1.4 KB</b><span>sha256:a0f3c5b8</span></span><span class="window"></span></li>
-          <li class="cart is-manifest" data-path="registry/myteam/api/manifests/v1.3.0"><span class="wp"></span><span class="spine"><b>Manifest</b><span>myteam/api:v1.3.0</span></span><span class="window"></span></li>
-            </ol>
-          </div>
-          <div class="rail" aria-hidden="true"></div>
-          <div class="readout">
-            <span class="tag">sftp &rsaquo;</span>
-            <output id="vaultOut" aria-live="off">registry/myteam/api/manifests/v1.3.0</output>
-            <button class="replay" id="vaultReplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>Push again</button>
-          </div>
-          <figcaption class="vault-note">One <code>docker push myteam/api:v1.3.0</code>, as it lands on your storage box. Digests and sizes are illustrative.</figcaption>
-        </figure>
       </div>
+      <svg class="yard" id="yard" viewBox="0 0 1767 335" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Containers in a yard. One stack is the image myteam/api: five blobs and its manifest."><defs><pattern id="ribs" width="7" height="10" patternUnits="userSpaceOnUse"><rect width="3" height="10" fill="#000" fill-opacity=".13"/><rect x="3" width="1" height="10" fill="#fff" fill-opacity=".13"/></pattern></defs><g transform="translate(0 294)"><g><rect width="94" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(97 294)"><g><rect width="94" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(0 252)"><g><rect width="191" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(197 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-bone)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(197 252)"><g><rect width="94" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(294 252)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(197 210)"><g><rect width="191" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(394 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(591 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(591 252)"><g><rect width="94" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(688 252)"><g><rect width="94" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(788 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-rust)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(788 252)"><g><rect width="191" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(788 210)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(885 210)"><g><rect width="94" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(985 294)"><g class="cart" data-path="registry/myteam/api/blobs/sha256:e81c6a92…"><rect width="191" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="180" y="25" text-anchor="end" class="yard-label">sha256:e81c6a92 18.4 MB</text></g></g><g transform="translate(985 252)"><g class="cart" data-path="registry/myteam/api/blobs/sha256:9c2e41f0…"><rect width="191" height="41" rx="2" fill="var(--box-rust)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="180" y="25" text-anchor="end" class="yard-label">sha256:9c2e41f0 3.6 MB</text></g></g><g transform="translate(985 210)"><g class="cart" data-path="registry/myteam/api/blobs/sha256:31d4fa07…"><rect width="191" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="180" y="25" text-anchor="end" class="yard-label">sha256:31d4fa07 2.1 MB</text></g></g><g transform="translate(985 168)"><g class="cart" data-path="registry/myteam/api/blobs/sha256:5b7a0d3e…"><rect width="94" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="83" y="25" text-anchor="end" class="yard-label">214 KB</text></g></g><g transform="translate(1082 168)"><g class="cart" data-path="registry/myteam/api/blobs/sha256:a0f3c5b8…"><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="83" y="25" text-anchor="end" class="yard-label">config</text></g></g><g transform="translate(985 126)"><g class="cart" data-path="registry/myteam/api/manifests/v1.6.0"><rect width="191" height="41" rx="2" fill="var(--box-bone)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/><text x="180" y="25" text-anchor="end" class="yard-label dark">manifest v1.6.0</text></g></g><g transform="translate(1182 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 252)"><g><rect width="191" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 210)"><g><rect width="191" height="41" rx="2" fill="var(--box-rust)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 168)"><g><rect width="94" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1279 168)"><g><rect width="94" height="41" rx="2" fill="var(--box-slate)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1279 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-slate)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 84)"><g><rect width="191" height="41" rx="2" fill="var(--box-rust)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1182 42)"><g><rect width="191" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 294)"><g><rect width="191" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 252)"><g><rect width="191" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 210)"><g><rect width="191" height="41" rx="2" fill="var(--box-bone)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 168)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1476 168)"><g><rect width="94" height="41" rx="2" fill="var(--box-navy)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-slate)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1476 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 84)"><g><rect width="94" height="41" rx="2" fill="var(--box-rust)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1476 84)"><g><rect width="94" height="41" rx="2" fill="var(--box-bone)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 42)"><g><rect width="94" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1476 42)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1379 0)"><g><rect width="94" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1476 0)"><g><rect width="94" height="41" rx="2" fill="var(--box-slate)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 294)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1673 294)"><g><rect width="94" height="41" rx="2" fill="var(--box-bone)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 252)"><g><rect width="191" height="41" rx="2" fill="var(--box-moss)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 210)"><g><rect width="191" height="41" rx="2" fill="var(--box-ochre)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 168)"><g><rect width="191" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-plum)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1673 126)"><g><rect width="94" height="41" rx="2" fill="var(--box-slate)"/><rect x="5" y="5" width="84" height="31" fill="url(#ribs)"/><path d="M0 39.5H94" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g><g transform="translate(1576 84)"><g><rect width="191" height="41" rx="2" fill="var(--box-petrol)"/><rect x="5" y="5" width="181" height="31" fill="url(#ribs)"/><path d="M0 39.5H191" stroke="#000" stroke-opacity=".28" stroke-width="3"/></g></g></svg>
     </section>
+    <div class="readout">
+      <div class="wrap">
+        <output id="yardOut" aria-live="off">registry/myteam/api/manifests/v1.6.0</output>
+        <p>One <code>docker push</code>, as it lands on your storage. Names and sizes are examples.</p>
+        <button id="yardReplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>Push again</button>
+      </div>
+    </div>
 
-    <div class="rail" aria-hidden="true"></div>
-    <section class="course shell shell-navy on-shell" aria-labelledby="sftp-h">
-      <div class="wrap tree-grid">
+    <section class="section" aria-labelledby="sftp-h">
+      <div class="wrap split">
         <div>
-          <h2 id="sftp-h" class="h-course">Not local disk. Not S3. SFTP.</h2>
-          <p class="lead" style="margin-top:1.1rem">Use a Hetzner Storage Box, any VPS, or the SFTP server you already have. Same <code>docker push</code> and <code>docker pull</code>, full Docker Registry v2 API. Blobs and manifests are plain files you can list, back up and rsync.</p>
-          <div class="actions"><a href="compare.html" class="btn btn-label">See how Refity compares to Harbor &amp; Nexus<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+          <h2 id="sftp-h">Not local disk. Not S3. SFTP.</h2>
+          <p class="lead">Use a Hetzner Storage Box, any VPS, or the SFTP server you already have. Same <code>docker push</code> and <code>docker pull</code>, full Docker Registry v2 API. Blobs and manifests are plain files you can list, back up and rsync.</p>
+          <div class="actions"><a href="compare.html" class="btn btn-quiet">Compare with Harbor and Nexus<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         </div>
-        <div class="index-card">
-          <header><span class="tag">Your SFTP server</span><span>ls -R registry/</span></header>
+        <div class="files">
+          <header><b>Your SFTP server</b><code>ls -R registry/</code></header>
 <pre><span class="d">registry/</span>
 <span class="d">└─ myteam/</span>
    <span class="d">└─ api/</span>
@@ -142,36 +117,53 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
       <span class="d">│  ├─</span> sha256:e81c6a92…
       <span class="d">│  └─</span> sha256:a0f3c5b8…
       <span class="d">└─ manifests/</span>
-         <span class="d">├─</span> <span class="k">v1.3.0</span>
+         <span class="d">├─</span> <span class="k">v1.6.0</span>
          <span class="d">└─</span> sha256:7d10b2c4…</pre>
-          <footer>Layout from the backend: <code>registry/&lt;group&gt;/&lt;repo&gt;/blobs</code> and <code>/manifests</code>, by digest and by tag.</footer>
+          <footer>Every image is stored by digest and by tag, in the folder of its repository.</footer>
         </div>
       </div>
     </section>
 
-    <div class="rail" aria-hidden="true"></div>
-    <section class="course" aria-labelledby="why-h">
+    <section class="section sunken" aria-labelledby="ui-h">
       <div class="wrap">
-        <div class="course-head course-head-split">
-          <h2 id="why-h" class="h-course">Why Refity</h2>
+        <div class="head">
+          <h2 id="ui-h">See what you store</h2>
+          <p class="lead">Browse groups, repositories and tags. Promote or roll back a tag, look inside an image, and preview what a cleanup would delete.</p>
+        </div>
+        <figure class="shot"><img src="img/dashboard.webp" width="1280" height="809" alt="The Refity web UI: repositories with their tags, size and last push" loading="lazy" decoding="async" /></figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="why-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="why-h">Why Refity</h2>
           <p class="lead">Lightweight, open source, and backed by SFTP. Use the storage you already pay for.</p>
         </div>
         <ul class="ledger">
-          <li><span class="swatch" aria-hidden="true"></span><h3>SFTP backend</h3><p>Every blob and manifest on your SFTP server. No proprietary storage: Hetzner, a VPS, or any SFTP.</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Docker v2 API</h3><p>Standard <code>docker push</code> and <code>docker pull</code>. Works with the Docker CLI and CI.</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Web UI</h3><p>Browse groups, list tags, copy pull commands. Responsive and simple.</p></li>
-          <li><span class="swatch" aria-hidden="true"></span><h3>Accounts &amp; roles</h3><p>Access tokens per machine, revocable sessions, login rate limits. Optional Hetzner usage dashboard; works without it.</p></li>
+          <li><h3>SFTP backend</h3><p>Every blob and manifest on your SFTP server. No proprietary storage: Hetzner, a VPS, or any SFTP.</p></li>
+          <li><h3>Docker v2 API</h3><p>Standard <code>docker push</code> and <code>docker pull</code>. Works with the Docker CLI and CI.</p></li>
+          <li><h3>Web UI</h3><p>Browse groups, list tags, copy pull commands. Responsive and simple.</p></li>
+          <li><h3>Accounts &amp; roles</h3><p>Access tokens per machine, revocable sessions, login rate limits. Optional Hetzner usage dashboard; works without it.</p></li>
         </ul>
-        <p class="after-steps"><a href="features.html" class="btn btn-label">See all features<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+        <div class="actions" style="margin-top:1.5rem"><a href="features.html" class="btn btn-quiet">See all features<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
       </div>
     </section>
 
-    <div class="rail" aria-hidden="true"></div>
-    <section class="course course-concrete" aria-labelledby="qs-h">
-      <div class="wrap">
-        <div class="course-head course-head-split">
-          <h2 id="qs-h" class="h-course">Quick start</h2>
+    <section class="section" aria-labelledby="qs-h">
+      <div class="wrap split" style="align-items:start">
+        <div>
+          <h2 id="qs-h">Quick start</h2>
           <p class="lead">Clone, set your SFTP credentials in <code>.env</code>, and run with Docker Compose.</p>
+          <div style="margin-top:1.75rem"><div class="cmd">
+            <div class="cmd-head"><span class="tag">Quick start</span><button class="copy" type="button" data-copy="qs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg><span class="label">Copy</span></button></div>
+            <pre id="qs" data-text="git clone https://github.com/troke12/refity.git
+cd refity &amp;&amp; cp .env.example .env
+docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span>git clone https://github.com/troke12/refity.git
+<span class="p">$ </span>cd refity &amp;&amp; cp .env.example .env
+<span class="p">$ </span>docker compose up -d</pre>
+          </div></div>
+          <div class="actions"><a href="docs.html" class="btn btn-primary"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Full documentation</a></div>
         </div>
         <ol class="steps">
           <li><h3>Deploy</h3><p>Run Refity and point it at your SFTP server.</p></li>
@@ -179,28 +171,25 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
           <li><h3>Push</h3><p><code>docker login</code> with an access token, then <code>docker push</code> to <code>your-registry/myteam/app</code>.</p></li>
           <li><h3>Pull</h3><p>From anywhere, with any account. List tags and copy commands in the UI.</p></li>
         </ol>
-        <p class="after-steps"><a href="docs.html" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Full documentation</a></p>
       </div>
     </section>
 
-    <div class="rail" aria-hidden="true"></div>
-    <section class="course shell shell-oxblood on-shell" aria-labelledby="close-h">
-      <div class="wrap close-grid">
+    <section class="section close scene" aria-labelledby="close-h">
+      <div class="wrap">
         <div>
           <h2 id="close-h">Ready to run your own registry on SFTP?</h2>
           <p class="lead">Refity is open source. Clone, configure, and deploy in minutes.</p>
         </div>
         <div class="actions">
-          <a href="docs/quick-start.html" class="btn btn-tab"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Read the docs</a>
-          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get Refity on GitHub</a>
+          <a href="docs/quick-start.html" class="btn btn-primary"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Read the docs</a>
+          <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-quiet"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get Refity on GitHub</a>
         </div>
       </div>
     </section>
   </main>
-  <div class="rail" aria-hidden="true"></div>
   <footer class="site-footer">
     <div class="wrap bar">
-      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <a href="index.html" class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><rect y="18" width="12" height="8" rx="1" fill="var(--box-rust)"/><rect x="14" y="18" width="12" height="8" rx="1" fill="var(--box-ochre)"/><rect y="9" width="26" height="8" rx="1" fill="var(--box-petrol)"/><rect width="12" height="8" rx="1" fill="var(--box-slate)"/></svg><span>Refity</span></a>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
@@ -211,6 +200,6 @@ docker compose up -d" aria-label="Quick start commands"><span class="p">$ </span
       <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
     </div>
   </footer>
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>

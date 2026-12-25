@@ -66,6 +66,16 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://troke.id/refity/docs/docker-hub.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://troke.id/refity/docs/vulnerabilities.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://troke.id/refity/docs/webhooks.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

@@ -17,11 +17,12 @@
   <meta name="twitter:title" content="Configuration – Refity Docs" />
   <meta name="twitter:description" content="Every backend and frontend environment variable." />
   <base href="/refity/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='20' height='28' rx='3' fill='%2312284d'/%3E%3Crect x='8.5' y='6' width='13' height='15' rx='1' fill='%23fbfcfe'/%3E%3Crect x='11' y='24' width='8' height='3' rx='1' fill='%230b1220'/%3E%3Crect x='24' y='5' width='4' height='7' rx='1' fill='%230b5cd5'/%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#e7ecf3" />
-  <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script src="theme.js"></script>
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#152021" media="(prefers-color-scheme: dark)" />
+  <link rel="preload" href="fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Refity","item":"https://troke.id/refity/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://troke.id/refity/docs.html"},{"@type":"ListItem","position":3,"name":"Configuration","item":"https://troke.id/refity/docs/configuration.html"}]}
   </script>
@@ -30,13 +31,13 @@
   <a class="skip" href="docs/configuration.html#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap bar">
-      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <a href="index.html" class="logo" aria-label="Refity home"><svg viewBox="0 0 26 26" aria-hidden="true"><rect y="18" width="12" height="8" rx="1" fill="var(--box-rust)"/><rect x="14" y="18" width="12" height="8" rx="1" fill="var(--box-ochre)"/><rect y="9" width="26" height="8" rx="1" fill="var(--box-petrol)"/><rect width="12" height="8" rx="1" fill="var(--box-slate)"/></svg><span>Refity</span></a>
       <nav class="nav" aria-label="Main">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
         <a href="features.html">Features</a>
         <a href="docs.html" aria-current="page">Docs</a>
-        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-label"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+        <a href="https://github.com/troke12/refity" target="_blank" rel="noopener" class="btn btn-quiet"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMobile" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
@@ -47,7 +48,6 @@
       <a href="docs.html" aria-current="page">Docs</a>
       <a href="https://github.com/troke12/refity" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </nav>
-    <div class="rail" aria-hidden="true"></div>
   </header>
   <main id="main" class="docs-page">
     <div class="docs-shell">
@@ -83,6 +83,8 @@
             <li><a href="docs/usage.html">Using the registry</a></li>
             <li><a href="docs/access.html">Access tokens &amp; users</a></li>
             <li><a href="docs/cleanup.html">Storage cleanup</a></li>
+            <li><a href="docs/docker-hub.html">Docker Hub cache</a></li>
+            <li><a href="docs/vulnerabilities.html">Vulnerability scan</a></li>
             <li><a href="docs/webhooks.html">Webhooks</a></li>
             <li><a href="docs/architecture.html">Architecture</a></li>
           </ul>
@@ -176,7 +178,7 @@
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/configuration.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>
             <a href="https://github.com/troke12/refity/issues/new" target="_blank" rel="noopener">Report a problem</a>
-            <span class="ver">Refity v1.5.0</span>
+            <span class="ver">Refity v1.6.0</span>
           </footer>
         </article>
       </div>
@@ -187,10 +189,9 @@
       </aside>
     </div>
   </main>
-  <div class="rail" aria-hidden="true"></div>
   <footer class="site-footer">
     <div class="wrap bar">
-      <a href="index.html" class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="20" height="28" rx="3" fill="currentColor"/><rect x="8.5" y="6" width="13" height="15" rx="1" fill="#fbfcfe"/><rect x="11" y="24" width="8" height="3" rx="1" fill="#0a1428" opacity=".55"/><rect x="24" y="5" width="4" height="7" rx="1" fill="#0b5cd5"/></svg><span>Refity</span></a>
+      <a href="index.html" class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><rect y="18" width="12" height="8" rx="1" fill="var(--box-rust)"/><rect x="14" y="18" width="12" height="8" rx="1" fill="var(--box-ochre)"/><rect y="9" width="26" height="8" rx="1" fill="var(--box-petrol)"/><rect width="12" height="8" rx="1" fill="var(--box-slate)"/></svg><span>Refity</span></a>
       <nav aria-label="Footer">
         <a href="index.html">Home</a>
         <a href="compare.html">Why SFTP</a>
@@ -201,6 +202,6 @@
       <small>MIT licensed &middot; &copy; 2025&ndash;2026</small>
     </div>
   </footer>
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>
