@@ -105,6 +105,7 @@ func NewRouterWithDeps(localD local.StorageDriver, sftpD sftp.StorageDriver, c *
 		panic("failed to init upload spool / read cache: " + err.Error())
 	}
 	db = database
+	tokenUsed.Clear() // keyed by id, which belongs to a database
 	initMirror(database)
 	initScan(database)
 	mux := http.NewServeMux()
