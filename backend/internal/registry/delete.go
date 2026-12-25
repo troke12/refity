@@ -343,7 +343,7 @@ func repoTags(ctx context.Context, d *database.Database, repo string) (map[strin
 		}
 	}
 	var mu sync.Mutex
-	err = eachTag(missing, func(tag string) error {
+	err = forEach(ctx, missing, func(tag string) error {
 		data, err := readManifest(ctx, manifestPathOf(repo, tag))
 		if isNotFound(err) {
 			return nil
@@ -359,29 +359,47 @@ func repoTags(ctx context.Context, d *database.Database, repo string) (map[strin
 	return out, err
 }
 
-// eachTag runs fn for every tag, two at a time so pulls and pushes keep connections. It stops handing out
-// tags after the first error and returns it.
-func eachTag(tags []string, fn func(tag string) error) error {
+type parallelKey struct{}
+
+// manySmallCalls prepares ctx for a job of many small storage calls: they share one connection and forEach
+// runs more of them at once. release must be called when the job is done.
+func manySmallCalls(ctx context.Context) (context.Context, func()) {
+	p, ok := sftpDriver.(interface {
+		Pipeline(context.Context) (context.Context, int, func())
+	})
+	if !ok {
+		return ctx, func() {}
+	}
+	ctx, depth, release := p.Pipeline(ctx)
+	return context.WithValue(ctx, parallelKey{}, depth), release
+}
+
+// forEach runs fn for every item: two at a time so pulls and pushes keep connections, or as many as
+// manySmallCalls allows. It stops handing out items after the first error and returns that once the calls
+// under way have ended.
+func forEach[T any](ctx context.Context, items []T, fn func(item T) error) error {
 	var (
 		wg    sync.WaitGroup
 		mu    sync.Mutex
 		first error
 		next  int
 	)
-	for i := 0; i < 2; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	workers, ok := ctx.Value(parallelKey{}).(int)
+	if !ok {
+		workers = 2
+	}
+	for range min(workers, len(items)) {
+		wg.Go(func() {
 			for {
 				mu.Lock()
-				if first != nil || next >= len(tags) {
+				if first != nil || next >= len(items) {
 					mu.Unlock()
 					return
 				}
-				tag := tags[next]
+				item := items[next]
 				next++
 				mu.Unlock()
-				if err := fn(tag); err != nil {
+				if err := fn(item); err != nil {
 					mu.Lock()
 					if first == nil {
 						first = err
@@ -389,7 +407,7 @@ func eachTag(tags []string, fn func(tag string) error) error {
 					mu.Unlock()
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return first
@@ -411,6 +429,8 @@ func SyncTags(ctx context.Context, d *database.Database, repo string, apply bool
 	if sftpDriver == nil {
 		return nil, errors.New("registry storage is not initialised")
 	}
+	ctx, release := manySmallCalls(ctx)
+	defer release()
 	// The database is read first: a tag pushed in between then shows up as storage-only, which is
 	// re-checked before a row is added, and not as a false database-only.
 	images, err := d.GetImagesByRepository(repo)
@@ -443,7 +463,7 @@ func SyncTags(ctx context.Context, d *database.Database, repo string, apply bool
 		return res, nil
 	}
 	var added atomic.Int64
-	err = eachTag(res.StorageOnly, func(tag string) error {
+	err = forEach(ctx, res.StorageOnly, func(tag string) error {
 		ok, err := adoptTag(ctx, d, repo, tag)
 		if ok {
 			added.Add(1)

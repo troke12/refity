@@ -44,6 +44,7 @@ type Server struct {
 
 	authOKLeft   atomic.Int64 // >0: that many more logins succeed, then all are rejected (see AuthFailAfter)
 	writeDelay   atomic.Int64 // nanoseconds added to every client write (slow link without failure)
+	latency      atomic.Int64 // nanoseconds every server reply is under way (see SetLatency)
 	readDelay    atomic.Int64 // nanoseconds added to every client read (slow download without failure)
 	refuse       atomic.Bool
 	authFail     atomic.Bool
@@ -128,6 +129,58 @@ func (s *Server) SetWriteDelay(d time.Duration) { s.writeDelay.Store(int64(d)) }
 // SetReadDelay delays every server->client read by d (0 = off): a slow but healthy download.
 func (s *Server) SetReadDelay(d time.Duration) { s.readDelay.Store(int64(d)) }
 
+// SetLatency makes every reply arrive d after it was sent (0 = off). Unlike the delays above, replies
+// overlap, as on a long but wide path: d is the round-trip time, whatever the number of requests under way.
+func (s *Server) SetLatency(d time.Duration) { s.latency.Store(int64(d)) }
+
+// latentConn is the server end of a connection; see SetLatency.
+type latentConn struct {
+	net.Conn
+	s     *Server
+	queue chan latentReply
+	once  sync.Once
+	done  chan struct{}
+}
+
+type latentReply struct {
+	due  time.Time
+	data []byte
+}
+
+func newLatentConn(s *Server, c net.Conn) *latentConn {
+	l := &latentConn{Conn: c, s: s, queue: make(chan latentReply, 4096), done: make(chan struct{})}
+	go func() {
+		for {
+			select {
+			case r := <-l.queue:
+				time.Sleep(time.Until(r.due))
+				if _, err := l.Conn.Write(r.data); err != nil {
+					_ = l.Close()
+					return
+				}
+			case <-l.done:
+				return
+			}
+		}
+	}()
+	return l
+}
+
+func (l *latentConn) Write(p []byte) (int, error) {
+	r := latentReply{time.Now().Add(time.Duration(l.s.latency.Load())), append([]byte(nil), p...)}
+	select {
+	case l.queue <- r:
+		return len(p), nil
+	case <-l.done:
+		return 0, net.ErrClosed
+	}
+}
+
+func (l *latentConn) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return l.Conn.Close()
+}
+
 // SetRefuse makes new dials fail like a refused TCP connection.
 func (s *Server) SetRefuse(v bool) { s.refuse.Store(v) }
 
@@ -169,7 +222,7 @@ func (s *Server) Dial() (net.Conn, error) {
 		return nil, errors.New("dial tcp: connect: connection refused")
 	}
 	cli, srv := net.Pipe()
-	rs := pkgsftp.NewRequestServer(srv, pkgsftp.Handlers{FileGet: s, FilePut: s, FileCmd: s, FileList: s})
+	rs := pkgsftp.NewRequestServer(newLatentConn(s, srv), pkgsftp.Handlers{FileGet: s, FilePut: s, FileCmd: s, FileList: s})
 	go func() {
 		_ = rs.Serve()
 		_ = rs.Close()

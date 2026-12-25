@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -18,7 +19,8 @@ import (
 )
 
 type Database struct {
-	db *sql.DB
+	db      *sql.DB
+	writeMu sync.Mutex // see inTx
 	// dataDir holds refity.db; the generated initial admin password is written next to it.
 	dataDir string
 }
@@ -649,7 +651,11 @@ func (d *Database) DeleteRepository(name string) error {
 	})
 }
 
+// inTx runs fn in a transaction. One at a time: SQLite allows a single writer anyway, and queueing here is
+// fair, while many writers polling its lock can run into the busy timeout.
 func (d *Database) inTx(fn func(tx *sql.Tx) error) error {
+	d.writeMu.Lock()
+	defer d.writeMu.Unlock()
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
