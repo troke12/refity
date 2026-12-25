@@ -640,6 +640,7 @@ func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *htt
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"group":        decodedGroup,
 		"own_tags":     len(own),
+		"docker_hub":   registry.IsMirrorGroup(decodedGroup),
 		"repositories": repoList,
 		"total":        len(repoList),
 	})

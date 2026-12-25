@@ -531,8 +531,9 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	if err != nil {
 		return res, err
 	}
-	pulled := func(digests ...string) bool { return o.Policy.recentlyPulled(pulls, digests...) }
-	expired := o.Policy.expired(repo, m.tags, m.images, time.Now(), pulled)
+	policy := policyFor(o.Policy, repo)
+	pulled := func(digests ...string) bool { return policy.recentlyPulled(pulls, digests...) }
+	expired := policy.expired(repo, m.tags, m.images, time.Now(), pulled)
 	isExpired := map[string]bool{} // in use only if something else that is in use needs it
 	keep := func(digest string) bool {
 		fi, listed := files[digest]

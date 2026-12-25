@@ -335,6 +335,9 @@ func checkCompleteAt(ctx context.Context, repo string, manifest []byte, depth in
 	if _, err := protectReferences(ctx, repo, manifest); err != nil {
 		return ErrStorage
 	}
+	if isMirrored(repo) {
+		return nil // what is missing is fetched again
+	}
 	var m struct {
 		manifestDoc
 		Config descriptor `json:"config"`
@@ -386,6 +389,9 @@ func TagImage(ctx context.Context, d *database.Database, repo, source, tag strin
 	}
 	ctx, cancel := deleteContext(ctx)
 	defer cancel()
+	if isMirrored(repo) {
+		return "", ErrMirrorReadOnly
+	}
 	manifest, err := resolveManifest(ctx, d, repo, source)
 	if isNotFound(err) {
 		return "", ErrManifestNotFound

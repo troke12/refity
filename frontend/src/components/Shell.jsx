@@ -7,7 +7,7 @@ import Logo from './Logo';
 
 // Administration, in sections with a tab per page.
 const SECTIONS = [
-  { label: 'Storage', icon: HardDrive, tabs: [['/cleanup', 'Cleanup'], ['/trash', 'Trash'], ['/backups', 'Backups']] },
+  { label: 'Storage', icon: HardDrive, tabs: [['/cleanup', 'Cleanup'], ['/trash', 'Trash'], ['/backups', 'Backups'], ['/docker-hub', 'Docker Hub']] },
   { label: 'Access', icon: KeyRound, tabs: [['/tokens', 'Tokens'], ['/users', 'Users']] },
   { label: 'Activity', icon: History, tabs: [['/activity', 'History'], ['/webhooks', 'Webhooks']] },
 ];

@@ -192,6 +192,10 @@ func RegistryHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if serveMirrored(w, r) {
+		return
+	}
+
 	// /<name>/blobs/uploads/
 	if strings.HasSuffix(path, "/blobs/uploads/") && r.Method == http.MethodPost {
 		initiateBlobUpload(w, r, path)

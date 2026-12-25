@@ -21,8 +21,8 @@ function GroupPage() {
 
   const load = useCallback(async () => {
     try {
-      const { repositories, own_tags: ownTags } = await groupsAPI.getRepositories(group);
-      setData({ repositories: repositories || [], ownTags });
+      const { repositories, own_tags: ownTags, docker_hub: isDockerHub } = await groupsAPI.getRepositories(group);
+      setData({ repositories: repositories || [], ownTags, isDockerHub });
       setError('');
     } catch (e) {
       setError(errorMessage(e));
@@ -63,7 +63,15 @@ function GroupPage() {
           Pulling <code>{registryHost()}/{group}</code> still works. Deleting this group deletes {data.ownTags === 1 ? 'it' : 'them'} too.
         </Notice>
       )}
-      {data && repositories.length === 0 && (
+      {data?.isDockerHub && <p className="page-note">Images from Docker Hub, stored when somebody pulls them. {isAdmin() && <Link to="/docker-hub">Settings</Link>}</p>}
+      {data?.isDockerHub && repositories.length === 0 && (
+        <div className="empty">
+          <h2>No image has been pulled through here yet</h2>
+          <p>Pull an image from Docker Hub with this registry in front of its name.</p>
+          <Command text={`docker pull ${registryHost()}/${group}/alpine:latest`} />
+        </div>
+      )}
+      {data && !data.isDockerHub && repositories.length === 0 && (
         <div className="empty">
           <h2>This group has no repositories</h2>
           <p>Push an image with the group in its name to add one.</p>

@@ -396,3 +396,47 @@ func (h *APIHandler) MoveTagHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "digest": digest})
 }
+
+// DockerHubHandler serves /api/maintenance/docker-hub, the settings of the Docker Hub cache. The token of
+// the account is never sent back; a PUT without one keeps it.
+func (h *APIHandler) DockerHubHandler(w http.ResponseWriter, r *http.Request) {
+	old, err := registry.LoadMirrorSettings(h.db)
+	if err != nil {
+		failWith(w, "reading the Docker Hub settings", err)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": old.Enabled, "group": old.Group, "username": old.Username,
+			"has_password": old.Password != "", "unused_days": old.UnusedDays})
+	case http.MethodPut:
+		s := old
+		s.Password = ""
+		if !readJSON(w, r, &s) {
+			return
+		}
+		s.Group, s.Username = strings.TrimSpace(s.Group), strings.TrimSpace(s.Username)
+		if s.Password == "" && s.Username == old.Username {
+			s.Password = old.Password
+		}
+		err := registry.SaveMirrorSettings(r.Context(), h.db, s)
+		var invalid *registry.InvalidError
+		if errors.As(err, &invalid) || errors.Is(err, registry.ErrMirrorLogin) {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err != nil {
+			failWith(w, "saving the Docker Hub settings", err)
+			return
+		}
+		h.InvalidateDashboardCache()
+		detail := "off"
+		if s.Enabled {
+			detail = "on, as group " + s.Group
+		}
+		h.record(r, registry.Event{Action: registry.ActionChangeSetting, Target: "Docker Hub cache", Detail: detail})
+		writeJSON(w, http.StatusOK, map[string]any{"success": true})
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}

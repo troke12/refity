@@ -104,7 +104,8 @@ func NewRouterWithDeps(localD local.StorageDriver, sftpD sftp.StorageDriver, c *
 		panic("failed to init upload spool / read cache: " + err.Error())
 	}
 	db = database
+	initMirror(database)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/v2/", basicAuth(RegistryHandler))
+	mux.HandleFunc("/v2/", mirrorPath(basicAuth(RegistryHandler)))
 	return mux
 }

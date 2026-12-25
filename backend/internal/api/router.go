@@ -166,6 +166,7 @@ func (r *APIRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		{"/api/webhooks/", r.apiHandler.WebhookHandler},
 		{"/api/trash", r.apiHandler.TrashHandler},
 		{"/api/trash/", r.apiHandler.TrashItemHandler},
+		{"/api/maintenance/docker-hub", r.apiHandler.DockerHubHandler},
 		{"/api/maintenance/backups", r.apiHandler.BackupsHandler},
 		{"/api/maintenance/backups/", r.apiHandler.BackupsHandler},
 	} {

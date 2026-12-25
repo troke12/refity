@@ -554,6 +554,12 @@ func saveImageTx(tx *sql.Tx, rec ImageRecord, replace bool) (bool, error) {
 	return true, nil
 }
 
+// SetImageSize corrects the size of a tag, unless it points at something else by now.
+func (d *Database) SetImageSize(name, tag, digest string, size int64) error {
+	_, err := d.db.Exec(`UPDATE images SET size = ? WHERE name = ? AND tag = ? AND digest = ?`, size, name, tag, digest)
+	return err
+}
+
 // removeOrphans drops layer and manifest rows whose image is gone. Older versions left them behind on
 // every delete. A manifest that some image still points at by digest is kept: it may have been filed
 // under the wrong image (see saveImage) and its content is still right.
