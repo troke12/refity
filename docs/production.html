@@ -117,9 +117,11 @@
       <ul>
         <li><strong>TLS:</strong> Run a reverse proxy (nginx, Caddy, Traefik) in front of the frontend container and terminate HTTPS there. The frontend nginx already proxies <code>/api</code> and <code>/v2</code>, so one upstream is enough. For large pushes, disable response buffering on the proxy (e.g. Caddy <code>flush_interval -1</code>).</li>
         <li><strong>Client IP:</strong> If a CDN or provider proxy sits in front, configure your proxy to keep the incoming <code>X-Forwarded-For</code> (e.g. Caddy <code>trusted_proxies</code>) and set <code>TRUSTED_PROXIES</code> to the CDN ranges. Otherwise every client shares one login rate-limit bucket.</li>
-        <li><strong>Env:</strong> Set <code>JWT_SECRET</code> to a random value of 32+ characters. Set <code>CORS_ORIGINS</code> to your frontend origin(s). Do not commit <code>.env</code>; use secrets or env injection.</li>
+        <li><strong>Env:</strong> If you set <code>JWT_SECRET</code> yourself, use a random value (<code>openssl rand -hex 32</code>), never one from an example. Do not commit <code>.env</code>; use secrets or env injection.</li>
         <li><strong>SFTP:</strong> Use <code>FTP_KNOWN_HOSTS</code> so the backend verifies the SFTP host key. Prefer a dedicated SFTP user with access only to the path used by Refity.</li>
-        <li><strong>Persistence:</strong> Mount the directory that contains <code>refity.db</code> (and any temp storage) so data survives container restarts.</li>
+        <li><strong>Persistence:</strong> Mount the directory that contains <code>refity.db</code> (<code>/app/data</code>). It also holds pushes that are still waiting for upload.</li>
+        <li><strong>Loss of the storage:</strong> All images are on one SFTP server. Set up a <a href="docs/backup.html#backup-images">second copy</a> with another provider.</li>
+        <li><strong>Vulnerabilities:</strong> The optional <a href="docs/vulnerabilities.html">scanner</a> checks your images every day.</li>
         <li><strong>Shutdown:</strong> Set <code>stop_grace_period: 45s</code> on the backend. With Docker's default of 10 seconds, pushes in progress are cut off during a restart.</li>
         <li><strong>Monitoring:</strong> <code>/healthz</code> answers without login and is proxied by the frontend. A <a href="docs/webhooks.html">webhook</a> for problems tells you when the storage is out of reach or a backup fails.</li>
         <li><strong>Accounts:</strong> Give every build server and every machine that pulls its own <a href="docs/access.html#access-tokens">access token</a>. Keep admin accounts for people.</li>

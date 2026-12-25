@@ -114,21 +114,25 @@
             <h1>Architecture</h1>
             <p class="docs-lead">How the backend, frontend, SFTP storage and SQLite fit together.</p>
           </header>
-      <p>Refity consists of two services:</p>
+      <p>Refity consists of two services and an optional third:</p>
       <ul>
         <li><strong>Backend (Go)</strong> — Port 5000. Serves the Docker Registry API (<code>/v2/*</code>) and a REST API for the web UI (<code>/api/*</code>). Uses a local driver for buffering during push, then uploads blobs and manifests to SFTP. Metadata (repos, tags, image sizes) is stored in SQLite.</li>
-        <li><strong>Frontend (React + Vite)</strong> — Port 8080 inside the container. Web UI for login, dashboard, groups, repositories, and tag listing. nginx serves the UI and proxies <code>/api</code> and <code>/v2</code> to the backend.</li>
+        <li><strong>Frontend (React + Vite)</strong> — Port 80 inside the container. The web UI. nginx serves the UI and proxies <code>/api</code> and <code>/v2</code> to the backend.</li>
+        <li><strong>Scanner (Trivy, optional)</strong> — Asks the backend for images to check, pulls them, and sends back the <a href="docs/vulnerabilities.html">vulnerabilities</a> it finds. It has no open port.</li>
       </ul>
       <p><strong>Push flow:</strong> Docker client pushes layers and manifest to the backend. The backend writes layers to a local queue on disk, answers the client, and uploads to SFTP in the background; pending uploads survive a restart. In sync mode it answers after the upload. Manifest is stored on SFTP by digest and by tag. Metadata is written to SQLite. Dashboard cache is invalidated so the UI reflects the new image.</p>
-      <p><strong>Pull flow:</strong> Docker client requests manifest and blobs. The backend reads from SFTP (and serves from local cache when available) and returns them. No SQLite involved for pull.</p>
+      <p><strong>Pull flow:</strong> Docker client requests manifest and blobs. The backend checks the account or token, then sends them from the local cache or from SFTP. For an image of the <a href="docs/docker-hub.html">Docker Hub cache</a> it asks Docker Hub first when its copy has not been compared for 10 minutes. Pulls are counted in SQLite.</p>
 
       <h3 id="architecture-system-overview"><a class="anchor" href="docs/architecture.html#architecture-system-overview" aria-label="Link to this section">#</a>System overview</h3>
       <pre class="mermaid">flowchart TB
-  Docker["Docker CLI (push/pull)"] -->|"Registry API v2"| Backend["Backend (Go) :5000"]
-  Browser["Browser (Web UI)"] --> Frontend["Frontend (React) :8080"]
-  Frontend -->|"REST + JWT"| Backend
+  Docker["Docker CLI (push/pull)"] -->|"Registry API v2"| Frontend
+  Browser["Browser (Web UI)"] --> Frontend["Frontend (nginx) :80"]
+  Frontend -->|"/v2 and /api"| Backend["Backend (Go) :5000"]
   Backend -->|"SSH/SFTP"| SFTP["SFTP storage (blobs + manifests)"]
-  Backend --> DB["SQLite (refity.db)"]</pre>
+  Backend --> DB["SQLite (refity.db)"]
+  Backend -.->|"daily copy, optional"| Second["Second SFTP server"]
+  Hub["Docker Hub"] -.->|"cache, optional"| Backend
+  Scanner["Scanner (Trivy), optional"] -.->|"images, reports"| Backend</pre>
 
       <h3 id="architecture-request-flow"><a class="anchor" href="docs/architecture.html#architecture-request-flow" aria-label="Link to this section">#</a>Request flow</h3>
       <pre class="mermaid">sequenceDiagram

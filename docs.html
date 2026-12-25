@@ -115,6 +115,19 @@
             <h1>Introduction</h1>
             <p class="docs-lead">Refity is a self-hosted Docker private registry that stores all image blobs and manifests on an SFTP server. It implements the <a href="https://docs.docker.com/registry/spec/api/" target="_blank" rel="noopener">Docker Registry HTTP API v2</a> and adds a REST API and web UI for managing groups and repositories.</p>
           </header>
+      <h2 id="what-it-does"><a class="anchor" href="docs.html#what-it-does" aria-label="Link to this section">#</a>What it does</h2>
+      <p>Besides <code>docker push</code> and <code>docker pull</code>:</p>
+      <ul>
+        <li><a href="docs/access.html">Access tokens and users</a>: one token per machine, limited to repositories, and a history of who changed what.</li>
+        <li><a href="docs/usage.html#usage-image-details">Image details</a>: layers, build steps, environment and Git commit, and a comparison of two tags.</li>
+        <li><a href="docs/usage.html#usage-move-tag">Promote and roll back</a>: point a tag at another image without a pull or push.</li>
+        <li><a href="docs/usage.html#usage-trash">Trash</a>: restore deleted tags, images and repositories.</li>
+        <li><a href="docs/cleanup.html">Storage cleanup and tag rules</a>: free unused layers, keep the newest images, protect tags.</li>
+        <li><a href="docs/backup.html">Backups and a second copy</a>: a daily database backup, and all images on another SFTP server.</li>
+        <li><a href="docs/docker-hub.html">Docker Hub cache</a>: pull public images through Refity and keep them on your storage.</li>
+        <li><a href="docs/vulnerabilities.html">Vulnerability scan</a>: a daily check of your images with Trivy.</li>
+        <li><a href="docs/webhooks.html">Webhooks</a>: start a deployment, or tell Discord or Slack.</li>
+      </ul>
       <h2 id="concepts"><a class="anchor" href="docs.html" aria-label="Link to this section">#</a>Concepts</h2>
       <ul>
         <li><strong>Group</strong> — A top-level namespace (e.g. <code>myteam</code>). The group is created automatically on the first push; you can also create it in the web UI.</li>
@@ -134,7 +147,7 @@
 
       <aside class="docs-otp" aria-label="On this page">
         <p class="side-title">On this page</p>
-        <ul class="otp-list"><li class="lvl2"><a href="docs.html#concepts">Concepts</a></li></ul>
+        <ul class="otp-list"><li class="lvl2"><a href="docs.html#what-it-does">What it does</a></li><li class="lvl2"><a href="docs.html#concepts">Concepts</a></li></ul>
       </aside>
     </div>
   </main>

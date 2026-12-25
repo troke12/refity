@@ -118,7 +118,7 @@
       <ul>
         <li><strong>Docker</strong> and <strong>Docker Compose</strong></li>
         <li>An <strong>SFTP server</strong> (e.g. Hetzner Storage Box, any VPS with SSH/SFTP, or SFTP-compatible storage)</li>
-        <li>An <strong>account</strong> in Refity for every Docker client: <code>docker push</code> and <code>docker pull</code> both require <code>docker login</code></li>
+        <li>An account or an <a href="docs/access.html#access-tokens">access token</a> for every Docker client: <code>docker push</code> and <code>docker pull</code> both require <code>docker login</code></li>
       </ul>
       <h2 id="quick-start"><a class="anchor" href="docs/quick-start.html#quick-start" aria-label="Link to this section">#</a>Quick start</h2>
       <ol>
@@ -128,13 +128,13 @@
 cd refity
 cp .env.example .env</code></pre></div>
       <ol start="2">
-        <li>Edit <code>.env</code> and set at least: <code>FTP_HOST</code>, <code>FTP_PORT</code>, <code>FTP_USERNAME</code>, <code>FTP_PASSWORD</code>. Setting <code>JWT_SECRET</code> (32+ characters) is recommended; if it is empty, one is generated once and kept in <code>&lt;data&gt;/jwt-secret</code>.</li>
+        <li>Edit <code>.env</code> and set at least: <code>FTP_HOST</code>, <code>FTP_PORT</code>, <code>FTP_USERNAME</code>, <code>FTP_PASSWORD</code>. The rest is optional; see <a href="docs/configuration.html">Configuration</a>.</li>
         <li>Start the stack:</li>
       </ol>
-      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash">docker-compose up -d</code></pre></div>
-      <p>Open <strong>http://localhost:8888</strong> for the web UI (or <code>http://localhost:8080</code> if you map frontend to 8080). Sign in as <code>admin</code> with the random password the backend writes on first start:</p>
-      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash">docker compose exec refity-backend cat /app/data/initial-admin-password</code></pre></div>
-      <p>Change it in <strong>Profile</strong> (12+ characters), then delete that file.</p>
+      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash">docker compose up -d</code></pre></div>
+      <p>Open <strong>http://localhost:8080</strong> for the web UI. Sign in as <code>admin</code> with the random password the backend writes on first start:</p>
+      <div class="codeblock"><div class="codeblock-head"><span>Shell</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-bash">docker compose exec backend cat /app/data/initial-admin-password</code></pre></div>
+      <p>Change it under <strong>Account</strong> (12+ characters), then delete that file.</p>
       <p>The frontend nginx also proxies the registry API (<code>/v2/</code>), so Docker clients can use the same host as the web UI. In the repository's <code>docker-compose.yml</code> the backend port <strong>5000</strong> is published on <code>127.0.0.1</code> only. For anything beyond localhost, put a reverse proxy with TLS in front.</p>
           <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Introduction</span></a><a class="pager-next" href="docs/installation.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Installation</span></a></nav>
           <footer class="docs-foot">

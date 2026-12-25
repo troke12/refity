@@ -117,11 +117,11 @@
       <h3 id="usage-push-an-image"><a class="anchor" href="docs/usage.html#usage-push-an-image" aria-label="Link to this section">#</a>Push an image</h3>
       <ol>
         <li>Choose a group, e.g. <code>myteam</code>. The group is created automatically on the first push; you can also create it in the web UI.</li>
-        <li>Log in: <code>docker login localhost:5000</code>. Pushing needs an admin account or an <a href="docs/access.html#access-tokens">access token</a> that may push.</li>
-        <li>Tag your image: <code>docker tag myimage localhost:5000/myteam/myimage:latest</code></li>
-        <li>Push: <code>docker push localhost:5000/myteam/myimage:latest</code></li>
+        <li>Log in: <code>docker login localhost:8080</code>. Pushing needs an admin account or an <a href="docs/access.html#access-tokens">access token</a> that may push.</li>
+        <li>Tag your image: <code>docker tag myimage localhost:8080/myteam/myimage:latest</code></li>
+        <li>Push: <code>docker push localhost:8080/myteam/myimage:latest</code></li>
       </ol>
-      <p>If your registry is behind a domain, replace <code>localhost:5000</code> with your registry host and configure Docker (insecure registry or HTTPS).</p>
+      <p>If your registry is behind a domain, replace <code>localhost:8080</code> with your registry host and configure Docker (insecure registry or HTTPS).</p>
       <h3 id="usage-pull-an-image"><a class="anchor" href="docs/usage.html#usage-pull-an-image" aria-label="Link to this section">#</a>Pull an image</h3>
       <p><code>docker login your-registry</code> with any Refity account or an <a href="docs/access.html#access-tokens">access token</a>, then <code>docker pull your-registry/myteam/myimage:latest</code></p>
       <p>You can copy the exact <code>docker pull</code> command from the web UI for each tag.</p>
@@ -150,9 +150,9 @@
       <h3 id="usage-docker-daemon-insecure-registry"><a class="anchor" href="docs/usage.html#usage-docker-daemon-insecure-registry" aria-label="Link to this section">#</a>Docker daemon: insecure registry</h3>
       <p>If your registry is HTTP (no TLS), configure the Docker daemon to allow it. Edit <code>/etc/docker/daemon.json</code> (Linux) or Docker Desktop settings:</p>
       <div class="codeblock"><div class="codeblock-head"><span>JSON</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-json">{
-  "insecure-registries": ["localhost:5000"]
+  "insecure-registries": ["192.168.1.20:8080"]
 }</code></pre></div>
-      <p>Replace <code>localhost:5000</code> with your registry host:port. Restart Docker after changing.</p>
+      <p>Replace <code>192.168.1.20:8080</code> with your registry host:port. <code>localhost</code> needs no entry. Restart Docker after changing.</p>
           <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/backup.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Backup &amp; restore</span></a><a class="pager-next" href="docs/access.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Access tokens &amp; users</span></a></nav>
           <footer class="docs-foot">
             <a href="https://github.com/troke12/refity/edit/gh-pages/docs/usage.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit this page</a>

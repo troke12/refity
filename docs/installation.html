@@ -114,16 +114,16 @@
             <h1>Installation</h1>
             <p class="docs-lead">Services, the starter compose file, the first admin password and SFTP host keys.</p>
           </header>
-      <p>Refity runs with Docker Compose. Two services are started:</p>
+      <p>Refity runs with Docker Compose. It has two services and an optional third:</p>
       <ul>
         <li><strong>Backend</strong> — Exposes port <code>5000</code> (configurable via <code>PORT</code>). Needs access to your SFTP server (outbound). Persists SQLite in a volume (e.g. <code>./data</code> or a named volume) so metadata survives restarts. Runs as an unprivileged user (uid <code>10001</code>); on start it takes ownership of <code>/app/data</code>, <code>SPOOL_DIR</code> and <code>READ_CACHE_DIR</code>.</li>
-        <li><strong>Frontend</strong> — Built with Vite; served by nginx in the container on port <code>8080</code>. In Docker, the frontend uses same-origin <code>/api/*</code> and nginx proxies to the backend.</li>
+        <li><strong>Frontend</strong> — Built with Vite; served by nginx in the container on port <code>80</code>. nginx passes <code>/api/*</code> and <code>/v2/*</code> on to the backend.</li>
+        <li><strong>Scanner</strong> (optional) — Checks your images for <a href="docs/vulnerabilities.html">known vulnerabilities</a>. Starts only when you set it up.</li>
       </ul>
       <p>You can either use the <code>docker-compose.yml</code> in the repository or create your own stack using the published images on Docker Hub.</p>
       <div class="callout" role="note"><p class="callout-title">Note</p><p> Docker Compose networking uses the <strong>service name</strong> as the hostname (not <code>container_name</code>). If you rename the backend service, update <code>BACKEND_UPSTREAM</code> on the frontend service. You can set it as <code>backend:5000</code> or <code>http://backend:5000</code>.</p></div>
       <p><strong>Sample <code>docker-compose.yml</code> using troke12/refity images (starter):</strong></p>
-      <div class="codeblock"><div class="codeblock-head"><span>YAML</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-yaml">version: "3.9"
-
+      <div class="codeblock"><div class="codeblock-head"><span>YAML</span><button type="button" class="codeblock-copy" aria-label="Copy code"><span class="label">Copy</span></button></div><pre><code class="language-yaml">
 services:
   refity-backend:
     image: troke12/refity-backend:latest
@@ -139,8 +139,7 @@ services:
 
       # Backend config
       - PORT=5000
-      - JWT_SECRET=random-32-jwt-secret   # 32+ chars; generated into /app/data if empty
-      - SFTP_SYNC_UPLOAD=true
+      # JWT_SECRET is generated into /app/data on first start
 
     volumes:
       - ./refity-data:/app/data
@@ -157,12 +156,11 @@ services:
     environment:
       # Frontend talks to the backend inside the compose network
       - BACKEND_UPSTREAM=refity-backend:5000
-      - VITE_REGISTRY_URL=registry.example.com
     ports:
       - "8888:80"
 </code></pre></div>
       <p>With this starter, the web UI is at <strong>http://localhost:8888</strong> and the registry API at <strong>http://localhost:8888/v2/</strong> (or <strong>http://localhost:5000</strong> from the Docker host).</p>
-      <p>On first run, the backend creates the SQLite database and a user <code>admin</code> with a random password, written to <code>./refity-data/initial-admin-password</code> (mode <code>0600</code>, never logged). Sign in, change the password in Profile, then delete the file.</p>
+      <p>On first run, the backend creates the SQLite database and a user <code>admin</code> with a random password, written to <code>./refity-data/initial-admin-password</code> (mode <code>0600</code>, never logged). Sign in, change the password under <strong>Account</strong>, then delete the file.</p>
       <p>Ensure the host that runs Docker can reach your SFTP server (port 22 or 23). If you use <code>FTP_KNOWN_HOSTS</code>, the file must be available inside the backend container (mount it or bake into image) and readable by uid <code>10001</code> (e.g. mode <code>0644</code>).</p>
           <nav class="pager" aria-label="Docs pages"><a class="pager-prev" href="docs/quick-start.html"><small><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Previous</small><span>Quick start</span></a><a class="pager-next" href="docs/configuration.html"><small>Next<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></small><span>Configuration</span></a></nav>
           <footer class="docs-foot">

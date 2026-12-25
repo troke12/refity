@@ -114,7 +114,7 @@
             <h1>Configuration</h1>
             <p class="docs-lead">Every backend and frontend environment variable.</p>
           </header>
-      <p>Server settings are environment variables. The cleanup schedule and the tag rules are set in the web UI (see <a href="docs/cleanup.html">Storage cleanup</a>). See <code>.env.example</code> in the repo.</p>
+      <p>Server settings are environment variables. Everything else is set in the web UI: <a href="docs/cleanup.html">cleanup schedule and tag rules</a>, <a href="docs/usage.html#usage-trash">trash</a>, <a href="docs/backup.html">backups and second copy</a>, <a href="docs/docker-hub.html">Docker Hub cache</a>, <a href="docs/webhooks.html">webhooks</a> and <a href="docs/access.html">access tokens</a>. The repository has a commented <code>.env.example</code>. Sizes are written like <code>512MiB</code> or <code>20GiB</code>, times like <code>30s</code> or <code>5m</code>.</p>
 
       <h3 id="configuration-backend-environment-variables"><a class="anchor" href="docs/configuration.html#configuration-backend-environment-variables" aria-label="Link to this section">#</a>Backend environment variables</h3>
       <div class="comparison-wrap">
@@ -153,6 +153,8 @@
             <tr><td><code>FTP_USAGE_ENABLED</code></td><td>No</td><td><code>true</code> only if using Hetzner Storage Box and want the usage card on the dashboard. Default: <code>false</code></td></tr>
             <tr><td><code>HCLOUD_TOKEN</code></td><td>If FTP_USAGE_ENABLED</td><td>Hetzner Cloud API token</td></tr>
             <tr><td><code>HETZNER_BOX_ID</code></td><td>If FTP_USAGE_ENABLED</td><td>Hetzner Storage Box numeric ID</td></tr>
+            <tr><td><code>SCANNER_TOKEN</code></td><td>For the scanner</td><td>Token of the <a href="docs/vulnerabilities.html">vulnerability scanner</a>. The web UI creates it. Read by the scanner container.</td></tr>
+            <tr><td><code>COMPOSE_PROFILES</code></td><td>For the scanner</td><td><code>scanner</code> starts the scanner container with the others. Read by Docker Compose.</td></tr>
           </tbody>
         </table>
       </div>
@@ -170,7 +172,7 @@
           </thead>
           <tbody>
             <tr><td><code>BACKEND_UPSTREAM</code></td><td>No</td><td>Frontend container only. Where nginx proxies <code>/api</code> and <code>/v2</code>. Default: <code>backend:5000</code>. You may set <code>backend:5000</code> or <code>http://backend:5000</code>.</td></tr>
-            <tr><td><code>VITE_REGISTRY_URL</code></td><td>No</td><td>Registry host shown in “docker pull” commands in the UI (e.g. <code>registry.example.com</code> or <code>localhost:5000</code>).</td></tr>
+            <tr><td><code>VITE_REGISTRY_URL</code></td><td>No</td><td>Registry host shown in “docker pull” commands. Default: the address the web UI was opened with. Read when the frontend is built, so it has no effect on the published images.</td></tr>
           </tbody>
         </table>
       </div>
