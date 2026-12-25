@@ -839,6 +839,12 @@ func (d *Database) EnsureGroup(name string) error {
 	return err
 }
 
+// DeleteGroup removes the row of a group. Its repositories are not touched.
+func (d *Database) DeleteGroup(name string) error {
+	_, err := d.db.Exec(`DELETE FROM groups WHERE name = ?`, name)
+	return err
+}
+
 // GetGroups returns all unique groups from both the groups table and repository names
 func (d *Database) GetGroups() ([]string, error) {
 	// Get groups from groups table
@@ -901,14 +907,15 @@ func (d *Database) GetGroups() ([]string, error) {
 // GetRepositoriesByGroup returns all repositories that belong to a group: from images
 // and from repositories table, so a repo still appears after all its tags are deleted.
 func (d *Database) GetRepositoriesByGroup(groupName string) ([]string, error) {
-	pattern := groupName + "/%"
+	// Not LIKE: "_" is allowed in names and would match any character, so the group a_b would also own axb/app.
+	prefix := groupName + "/"
 	rows, err := d.db.Query(`
 		SELECT DISTINCT name FROM (
-			SELECT name FROM images WHERE name LIKE ?
+			SELECT name FROM images WHERE substr(name, 1, length(?1)) = ?1
 			UNION
-			SELECT name FROM repositories WHERE name LIKE ?
+			SELECT name FROM repositories WHERE substr(name, 1, length(?1)) = ?1
 		) ORDER BY name
-	`, pattern, pattern)
+	`, prefix)
 	if err != nil {
 		return nil, err
 	}

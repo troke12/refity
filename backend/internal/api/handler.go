@@ -532,6 +532,64 @@ func (h *APIHandler) CreateGroupHandler(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// DeleteGroupHandler deletes a group that has no repositories left: DELETE /api/groups/{group}.
+//
+// The repositories go first, one request each, so no request has to outlast a proxy's timeout and the UI
+// can show how far it is. What is left here is the folder, the images old versions accepted without a
+// group (pushed as "group:tag", they live in the group's own folder), and the row.
+func (h *APIHandler) DeleteGroupHandler(w http.ResponseWriter, r *http.Request) {
+	group := strings.TrimPrefix(r.URL.Path, "/api/groups/") // already percent-decoded, see DeleteRepositoryHandler
+	if !registry.ValidateGroupName(group) {
+		http.Error(w, "Invalid group name", http.StatusBadRequest)
+		return
+	}
+	known, err := h.isGroup(group)
+	if err != nil {
+		log.Printf("Failed to look up group %s: %v", group, err)
+		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
+		return
+	}
+	if !known {
+		http.Error(w, "Group not found", http.StatusNotFound)
+		return
+	}
+	repos, err := h.db.GetRepositoriesByGroup(group)
+	if err != nil {
+		log.Printf("Failed to list repositories of group %s: %v", group, err)
+		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
+		return
+	}
+	if len(repos) > 0 {
+		http.Error(w, fmt.Sprintf("The group still has %d repositories. Delete them first.", len(repos)), http.StatusConflict)
+		return
+	}
+
+	// Storage before the database: when it cannot be reached the group is still listed and the delete can
+	// be repeated. The folder also holds whatever an earlier repository delete could not remove.
+	registry.PurgeRepo(group)
+	if err := h.sftpDriver.DeleteRepositoryFolder(context.WithoutCancel(r.Context()), group); err != nil {
+		log.Printf("Failed to delete the folder of group %s: %v", group, err)
+		http.Error(w, "The storage server could not delete the group's folder. Try again.", http.StatusServiceUnavailable)
+		return
+	}
+	err = h.db.DeleteRepository(group)
+	if err == nil {
+		err = h.db.DeleteGroup(group)
+	}
+	h.InvalidateDashboardCache()
+	if err != nil {
+		log.Printf("Failed to delete group %s: %v", group, err)
+		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("[DELETE] Group %s deleted", group)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("Group %s deleted", group),
+	})
+}
+
 // GetRepositoriesByGroupHandler returns all repositories in a group
 func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -592,9 +650,18 @@ func (h *APIHandler) GetRepositoriesByGroupHandler(w http.ResponseWriter, r *htt
 		})
 	}
 
+	// Tags pushed without a group ("name:tag") share the group's name and folder, but are in no repository.
+	own, err := h.db.GetImagesByRepository(decodedGroup)
+	if err != nil {
+		log.Printf("Failed to get images named %s: %v", decodedGroup, err)
+		http.Error(w, "Failed to get repositories", http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"group":        decodedGroup,
+		"own_tags":     len(own),
 		"repositories": repoList,
 		"total":        len(repoList),
 	})

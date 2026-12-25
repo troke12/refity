@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, CircleCheck, Copy, Eye, EyeOff, LoaderCircle, MoreHorizontal, TriangleAlert, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CircleAlert, CircleCheck, Copy, Eye, EyeOff, LoaderCircle, MoreHorizontal, Search, TriangleAlert, X } from 'lucide-react';
 
 export function Button({ variant = 'quiet', size, busy, icon: Icon, children, className = '', disabled, ...rest }) {
   return (
@@ -141,6 +141,40 @@ export function ActionMenu({ label, items, disabled }) {
         ))}
       </div>
     </>
+  );
+}
+
+export function SearchField({ label, value, onChange }) {
+  return (
+    <label className="search">
+      <Search aria-hidden="true" />
+      <input type="search" placeholder={label} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+// A column header that sorts its table. view comes from useListView.
+export function SortHeader({ view, column, children, className = '', title }) {
+  const active = view.sort === column;
+  const Icon = view.descending ? ArrowDown : ArrowUp;
+  return (
+    <th className={className} title={title} aria-sort={active ? (view.descending ? 'descending' : 'ascending') : undefined}>
+      <button type="button" className={`sort ${active ? 'is-active' : ''}`} onClick={() => view.sortBy(column)}>
+        {children}<Icon aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
+export function Pager({ label, page, pageSize, total, onPage }) {
+  const last = Math.max(0, Math.ceil(total / pageSize) - 1);
+  if (last === 0) return null;
+  return (
+    <nav className="pager" aria-label={label}>
+      <span className="muted">{page * pageSize + 1}–{Math.min(total, (page + 1) * pageSize)} of {total}</span>
+      <Button size="small" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</Button>
+      <Button size="small" disabled={page === last} onClick={() => onPage(page + 1)}>Next</Button>
+    </nav>
   );
 }
 
