@@ -263,7 +263,7 @@ func loadManifests(ctx context.Context, d *database.Database, repo string, files
 		}
 	}
 	var mu sync.Mutex
-	err = eachTag(names, func(digest string) error {
+	err = forEach(ctx, names, func(digest string) error {
 		data, err := readManifest(ctx, manifestPathOf(repo, digest))
 		if isNotFound(err) {
 			return nil // deleted since it was listed
@@ -305,6 +305,41 @@ func (m *repoManifests) setRoots(expired []*expiredImage) {
 			m.roots = append(m.roots, []byte(c))
 		}
 	}
+}
+
+// dropHalfRemoved takes out the tags whose removal by an earlier run was cut off between storage and
+// database, and returns them. Left in, such a row would keep the image's layers forever: a tag that only
+// the database knows normally counts as in use (see setRoots). The released note, which removeExpired
+// writes first and a new push clears, tells the two apart.
+func (m *repoManifests) dropHalfRemoved(released []string) (tags []string) {
+	note := map[string]bool{}
+	for _, digest := range released {
+		note[digest] = true
+	}
+	var rest []*database.Image
+	for _, img := range m.images {
+		if _, stored := m.tags[img.Tag]; !stored && note[img.Digest] {
+			tags = append(tags, img.Tag)
+			delete(m.contents, img.Digest) // another stored tag of the image is a root of its own
+		} else {
+			rest = append(rest, img)
+		}
+	}
+	m.images = rest
+	m.setRoots(nil)
+	return tags
+}
+
+// forgetMissingTag deletes the database row of a tag unless its manifest is there after all.
+func forgetMissingTag(ctx context.Context, d *database.Database, repo, tag string) error {
+	p := manifestPathOf(repo, tag)
+	l := pathLock(p)
+	l.Lock()
+	defer l.Unlock()
+	if _, err := readManifest(ctx, p); !isNotFound(err) {
+		return err // nil: pushed again
+	}
+	return forgetTag(d, repo, tag)
 }
 
 // reachable returns every digest that is in use when the roots, and the manifests keep says so for, stay.
@@ -382,6 +417,8 @@ func sweepObject(ctx context.Context, remotePath string) (bool, error) {
 
 func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOptions) (res GCRepo, err error) {
 	res.Repository = repo
+	ctx, release := manySmallCalls(ctx)
+	defer release()
 	dir := "registry/" + repo
 	// Blobs before manifests, and spooled manifests before stored ones: whatever moves on in between is
 	// then seen by the later listing.
@@ -403,6 +440,11 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		res.BlobBytes += fi.Size()
 	}
 
+	released, err := d.GetReleased(repo)
+	if err != nil {
+		return res, err
+	}
+	halfRemoved := m.dropHalfRemoved(released)
 	fromTags := m.reachable(func(string) bool { return false })
 	for digest := range files {
 		if !fromTags[digest] {
@@ -411,10 +453,6 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	}
 	// Images beyond KeepLast stop counting as in use. One that a kept manifest still needs, such as a
 	// platform of a multi-arch image, stays with its tags.
-	released, err := d.GetReleased(repo)
-	if err != nil {
-		return res, err
-	}
 	expired := o.Policy.expired(repo, m.tags, m.images, time.Now())
 	isExpired := map[string]bool{} // in use only if something else that is in use needs it
 	keep := func(digest string) bool {
@@ -463,6 +501,13 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 	}
 	res.UnusedManifests = len(dead)
 
+	if o.Remove {
+		for _, tag := range halfRemoved {
+			if err := forgetMissingTag(ctx, d, repo, tag); err != nil {
+				return res, fmt.Errorf("finishing an interrupted delete: %w", err)
+			}
+		}
+	}
 	if o.Remove && len(expired)+len(dead) > 0 {
 		var mu sync.Mutex
 		survived := map[string]bool{} // still there, whatever the reason: keeps its layers
@@ -481,39 +526,50 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		}
 		// An image loses its tags and then right away its manifest. Interrupted in between, it would be
 		// just another untagged image, which later runs leave alone by default.
-		for _, im := range expired {
+		err := forEach(ctx, expired, func(im *expiredImage) error {
 			if ctx.Err() != nil {
-				return res, ctx.Err()
+				return ctx.Err()
 			}
 			removed, gone, err := removeExpired(ctx, d, repo, im)
-			res.RemovedTags += len(removed)
 			if len(removed) > 0 {
 				log.Printf("[GC] %s: removed old image %s with tag(s) %v", repo, im.digests[0], removed)
 			}
-			if err != nil {
-				return res, fmt.Errorf("deleting old tags: %w", err)
-			}
-			for i, v := range im.digests {
-				if !dead[v] || (i == 1 && v == im.digests[0]) {
-					continue
+			var own []string // its manifests, decided here: the sweep below leaves them alone
+			mu.Lock()
+			res.RemovedTags += len(removed)
+			if err == nil {
+				for _, v := range im.digests {
+					if dead[v] {
+						delete(dead, v)
+						own = append(own, v)
+					}
 				}
-				delete(dead, v) // decided here, the sweep below leaves it alone
 				if !gone {
-					continue
+					m.roots = append(m.roots, im.content)
 				}
-				if err := sweep(v); err != nil {
-					return res, fmt.Errorf("deleting manifests: %w", err)
-				}
+			}
+			mu.Unlock()
+			if err != nil {
+				return fmt.Errorf("deleting old tags: %w", err)
 			}
 			if !gone {
-				m.roots = append(m.roots, im.content)
+				return nil
 			}
+			for _, v := range own {
+				if err := sweep(v); err != nil {
+					return fmt.Errorf("deleting manifests: %w", err)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return res, err
 		}
 		var names []string
 		for digest := range dead {
 			names = append(names, digest)
 		}
-		if err := eachTag(names, sweep); err != nil {
+		if err := forEach(ctx, names, sweep); err != nil {
 			return res, fmt.Errorf("deleting manifests: %w", err)
 		}
 		var done []string
@@ -547,7 +603,7 @@ func collectRepo(ctx context.Context, d *database.Database, repo string, o GCOpt
 		return res, nil
 	}
 	var mu sync.Mutex
-	err = eachTag(unused, func(digest string) error {
+	err = forEach(ctx, unused, func(digest string) error {
 		ok, err := sweepObject(ctx, blobPathOf(repo, digest))
 		if ok {
 			mu.Lock()

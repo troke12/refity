@@ -828,17 +828,17 @@ func (d *PoolStorageDriver) Name() string { return "sftp-pool" }
 func (d *PoolStorageDriver) PoolSize() int { return d.Pool.Size() }
 
 func (d *PoolStorageDriver) GetContent(ctx context.Context, path string) ([]byte, error) {
-	client := d.Pool.getClientCtx(ctx)
-	if client == nil {
-		return nil, ErrUnavailable
-	}
-	defer d.Pool.putClient(client)
-	f, err := client.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return io.ReadAll(f)
+	var data []byte
+	err := d.small(ctx, func(c *sftp.Client, _ bool) error {
+		f, err := c.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		data, err = readSmall(f)
+		return err
+	})
+	return data, err
 }
 
 func (d *PoolStorageDriver) PutContent(ctx context.Context, path string, content []byte, progressCb ...func(written, total int64)) error {
@@ -966,22 +966,25 @@ func (d *PoolStorageDriver) DeleteRepositoryFolder(ctx context.Context, repoName
 }
 
 func (d *PoolStorageDriver) Stat(ctx context.Context, path string) (FileInfo, error) {
-	client := d.Pool.getClientCtx(ctx)
-	if client == nil {
-		return nil, ErrUnavailable
+	var fi os.FileInfo
+	err := d.small(ctx, func(c *sftp.Client, _ bool) (err error) {
+		fi, err = c.Stat(path)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
-	defer d.Pool.putClient(client)
-	return client.Stat(path)
+	return fi, nil
 }
 
 // ListInfo is List with size and modification time, which the server sends along anyway.
 func (d *PoolStorageDriver) ListInfo(ctx context.Context, path string) ([]os.FileInfo, error) {
-	client := d.Pool.getClientCtx(ctx)
-	if client == nil {
-		return nil, ErrUnavailable
-	}
-	defer d.Pool.putClient(client)
-	return client.ReadDir(path)
+	var fis []os.FileInfo
+	err := d.small(ctx, func(c *sftp.Client, _ bool) (err error) {
+		fis, err = c.ReadDir(path)
+		return err
+	})
+	return fis, err
 }
 
 func (d *PoolStorageDriver) List(ctx context.Context, path string) ([]string, error) {
@@ -1009,12 +1012,13 @@ func (d *PoolStorageDriver) Move(ctx context.Context, sourcePath string, destPat
 }
 
 func (d *PoolStorageDriver) Delete(ctx context.Context, path string) error {
-	client := d.Pool.getClientCtx(ctx)
-	if client == nil {
-		return ErrUnavailable
-	}
-	defer d.Pool.putClient(client)
-	return client.Remove(path)
+	return d.small(ctx, func(c *sftp.Client, retry bool) error {
+		err := c.Remove(path)
+		if retry && isNotExist(err) {
+			return nil // the attempt whose answer got lost did it
+		}
+		return err
+	})
 }
 
 func (d *PoolStorageDriver) RedirectURL(r *http.Request, path string) (string, error) {
@@ -1903,6 +1907,7 @@ func deleteDirRecursiveWithClient(client *sftp.Client, dir string) error {
 		}
 		return err
 	}
+	var files []string
 	for _, fi := range fis {
 		fullPath := dir + "/" + fi.Name()
 		if fi.IsDir() {
@@ -1910,10 +1915,11 @@ func deleteDirRecursiveWithClient(client *sftp.Client, dir string) error {
 				return err
 			}
 		} else {
-			if err := client.Remove(fullPath); err != nil && !isNotExist(err) {
-				return err
-			}
+			files = append(files, fullPath)
 		}
+	}
+	if err := removeFiles(client, files); err != nil {
+		return err
 	}
 	if err := client.Remove(dir); err != nil && !isNotExist(err) {
 		return err
